@@ -47,7 +47,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(cacheFirst(request));
+  event.respondWith(networkFirst(request));
 });
 
 async function networkFirst(request, fallbackUrl) {
@@ -64,23 +64,8 @@ async function networkFirst(request, fallbackUrl) {
     return response;
   } catch {
     const cached = await cache.match(request);
-    return cached ?? cache.match(fallbackUrl);
+    return cached ?? (fallbackUrl ? cache.match(fallbackUrl) : Response.error());
   }
-}
-
-async function cacheFirst(request) {
-  const cache = await caches.open(CACHE_VERSION);
-  const cached = await cache.match(request);
-
-  if (cached) {
-    return cached;
-  }
-
-  const response = await fetch(request);
-  if (response.ok) {
-    await cache.put(request, response.clone());
-  }
-  return response;
 }
 
 async function getInstallAssets() {

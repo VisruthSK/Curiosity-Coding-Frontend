@@ -48,6 +48,37 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+test("lays out question details and shows only available reference and flag data", async ({ page }) => {
+  const csvPath = createCsvFixture("compare.csv", [
+    "Class,id,Day,Date,Question,Student Coding,Reference,ReferenceNotes,ReferenceFlag,Vote,Votes,TotalVotes,Amy,AmyNotes,AmyFlag,Ben,BenNotes,BenFlag,Label,Notes,Flag",
+    'Chance 2025 Spring STAT 217,1,Day 1,2025-04-07,Why?,"First\\, second",NA,NA,NA,2b,1,4,2b,A long note that should be visible without truncation,NA,2b,NA,NA,NA,NA,NA',
+    "Chance 2025 Spring STAT 217,2,Day 2,2025-04-08,How?,NA,2b,Useful reference,TRUE,2b,2,2,2b,Another note,TRUE,2b,NA,NA,NA,NA,NA",
+  ].join("\n"));
+  await page.getByLabel("First name").fill("Test");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(csvPath);
+  const metadata = page.locator("dt").filter({ hasText: /^(Class|Day|Date)$/ });
+  await expect(metadata).toHaveCount(3);
+  const positions = await metadata.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  expect(new Set(positions).size).toBe(1);
+  const studentCoding = page.locator("dt").filter({ hasText: /^Student Coding$/ }).locator("..");
+  await expect(studentCoding).toContainText("First, second");
+  expect(await studentCoding.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(
+    await studentCoding.locator("..").evaluate(element => element.getBoundingClientRect().width), 0,
+  );
+  await expect(page.locator("dt").filter({ hasText: /^Votes$/ })).toHaveCount(0);
+  await expect(page.locator("dt").filter({ hasText: /^Reference/ })).toHaveCount(0);
+  await page.getByText("Show detailed coder notes").click();
+  await expect(page.getByText("A long note that should be visible without truncation")).toBeVisible();
+  await expect(page.getByText("⚑ Flagged")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.locator("dt").filter({ hasText: /^Reference$/ })).toBeVisible();
+  if (!(await page.locator("details").first().evaluate(element => element.hasAttribute("open")))) {
+    await page.getByText("Show detailed coder notes").click();
+  }
+  await expect(page.getByText("⚑ Flagged")).toBeVisible();
+});
+
 test("browser mode does not show desktop window controls", async ({ page }) => {
   await expect(page.locator("[data-desktop-topbar]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Minimize" })).toHaveCount(0);
