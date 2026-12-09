@@ -39,6 +39,7 @@ const iconClassNames = {
   rotateCcw: "rotate-ccw",
   upload: "upload",
   keyboard: "keyboard",
+  settings: "settings",
   ellipsis: "ellipsis",
   lightbulb: "lightbulb",
   minus: "minus",
@@ -107,6 +108,10 @@ const iconPaths = {
     ["path", { d: "M7 16h10" }],
     ["path", { d: "M8 12h.01" }],
     ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2" }],
+  ],
+  settings: [
+    ["circle", { cx: "12", cy: "12", r: "3" }],
+    ["path", { d: "M12 2l1.5 2.2 2.5.4 2-1.3 2.7 2.7-1.3 2 .4 2.5L22 12l-2.2 1.5-.4 2.5 1.3 2-2.7 2.7-2-1.3-2.5.4L12 22l-1.5-2.2-2.5-.4-2 1.3L3.3 18l1.3-2-.4-2.5L2 12l2.2-1.5.4-2.5-1.3-2L6 3.3l2 1.3 2.5-.4z" }],
   ],
   ellipsis: [
     ["circle", { cx: "12", cy: "12", r: "1" }],

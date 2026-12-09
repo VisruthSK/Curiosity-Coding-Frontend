@@ -59,24 +59,11 @@ function ThemeToggle() {
     return false;
   });
 
-  const toggleTheme = () => {
-    const nextIsDark = !isDark;
-    setIsDark(nextIsDark);
-    if (typeof document !== "undefined") {
-      if (nextIsDark) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-      try {
-        window.localStorage.setItem("curiosity-coding-tool:theme", nextIsDark ? "dark" : "light");
-      } catch {
-        // ignore storage errors
-      }
-    }
-  };
+  const toggleTheme = () => document.querySelector<HTMLButtonElement>(".theme-toggle")?.click();
 
   useEffect(() => {
+    const observer = new MutationObserver(() => setIsDark(document.documentElement.classList.contains("dark")));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     if (typeof document !== "undefined") {
       try {
         const stored = window.localStorage.getItem("curiosity-coding-tool:theme");
@@ -96,6 +83,7 @@ function ThemeToggle() {
         // ignore storage errors
       }
     }
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -222,13 +210,12 @@ export function DesktopTopbar({
           <Icon name="listChecks" size={15} />
           Review
         </ToolbarButton>
-        <ToolbarButton className="hidden lg:inline-flex" disabled={!rowCount} data-keybinds-toggle onClick={onOpenKeybinds}>
-          <Icon name="keyboard" size={15} />
-          Keybinds
-        </ToolbarButton>
         <ToolbarButton className="hidden xl:inline-flex" disabled={!rowCount} onClick={onStartOver}>
           <Icon name="rotateCcw" size={15} />
           Start over
+        </ToolbarButton>
+        <ToolbarButton aria-label="Settings" disabled={!rowCount} data-keybinds-toggle onClick={onOpenKeybinds}>
+          <Icon name="settings" size={15} />
         </ToolbarButton>
       </div>
 

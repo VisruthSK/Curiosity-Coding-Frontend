@@ -257,11 +257,9 @@ export function QuestionPanel({
                   const flagged = flagKey ? String(currentRow?.[flagKey] || "").trim().toUpperCase() === "TRUE" : false;
                   const showFlagVal = flagged ? "Flagged" : "";
                   return (
-                    <div key={key} className={`grid gap-4 py-0.5 ${hasCoderFlags ? "grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]" : "grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"}`}>
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <span className="font-semibold text-neutral-700 dark:text-neutral-300">{key}:</span>
-                        <span className="font-mono text-neutral-900 dark:text-neutral-100">{code || "NA"}</span>
-                      </div>
+                    <div key={key} className={`grid gap-x-3 py-0.5 ${hasCoderFlags ? "grid-cols-[minmax(0,6rem)_3rem_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,6rem)_3rem_minmax(0,1fr)]"}`}>
+                      <span className="break-words font-semibold text-neutral-700 dark:text-neutral-300">{key}</span>
+                      <span className="font-mono text-neutral-900 dark:text-neutral-100">{code || "NA"}</span>
                       <div className="min-w-0 whitespace-pre-wrap break-words text-neutral-600 dark:text-neutral-400" title={showNotesVal}>
                         {showNotesVal || <span className="text-neutral-300 dark:text-neutral-700">—</span>}
                       </div>

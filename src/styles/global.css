@@ -86,6 +86,10 @@ body {
   display: none;
 }
 
+body:has([data-coding-settings]) > .theme-toggle {
+  display: none;
+}
+
 :root.dark .theme-toggle {
   background: rgba(23, 23, 23, 0.85);
   border-color: #262626;
