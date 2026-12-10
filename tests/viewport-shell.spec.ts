@@ -152,9 +152,9 @@ test.describe("touch-capable desktop-ish context", () => {
     isMobile: false,
   });
 
-  test("shows Keybinds without hover or fine pointer support", async ({ page }) => {
+  test("shows Settings without hover or fine pointer support", async ({ page }) => {
     await openSeededCodingSession(page, { width: 1280, height: 720 });
 
-    await expect(page.getByRole("button", { name: /keybinds/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
   });
 });

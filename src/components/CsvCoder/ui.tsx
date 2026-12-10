@@ -1,6 +1,11 @@
 import type { ComponentChildren, JSX } from "preact";
 
+const secondaryButtonBase = "inline-flex items-center justify-center gap-2 rounded-lg border border-stone-300 text-sm text-neutral-800 transition hover:-translate-y-0.5 hover:border-stone-400 hover:bg-stone-50 hover:shadow-sm active:translate-y-0 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800";
+const statusBase = "inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold";
+
 export const styles = {
+  panel: "rounded-lg border border-stone-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900 sm:p-5 lg:p-6 xl:min-h-0 xl:overflow-y-auto",
+  flagged: "border-amber-500 bg-amber-200 text-amber-950 hover:border-amber-600 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-500/30 dark:text-amber-50 dark:hover:border-amber-200 dark:hover:bg-amber-500/40",
   brand: "text-sm font-medium text-blue-700 dark:text-blue-300",
   card:
     "rounded-lg border border-stone-200 bg-white shadow-soft dark:border-neutral-800 dark:bg-neutral-900",
@@ -15,13 +20,13 @@ export const styles = {
   primaryButton:
     "inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-950 bg-neutral-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-neutral-800 hover:shadow-md active:translate-y-0 dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:border-blue-100 dark:hover:bg-blue-100",
   secondaryButton:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-3 text-sm font-semibold text-neutral-800 transition hover:-translate-y-0.5 hover:border-stone-400 hover:bg-stone-50 hover:shadow-sm active:translate-y-0 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800",
+    `${secondaryButtonBase} px-4 py-3 font-semibold`,
   smallSecondaryButton:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-neutral-800 transition hover:-translate-y-0.5 hover:border-stone-400 hover:bg-stone-50 hover:shadow-sm active:translate-y-0 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800",
+    `${secondaryButtonBase} px-3 py-2 font-medium`,
   statusActive:
-    "inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200",
+    `${statusBase} border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200`,
   statusInactive:
-    "inline-flex items-center gap-1 rounded border border-stone-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400",
+    `${statusBase} border-stone-200 bg-white text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400`,
 };
 
 const iconClassNames = {
@@ -39,6 +44,7 @@ const iconClassNames = {
   rotateCcw: "rotate-ccw",
   upload: "upload",
   keyboard: "keyboard",
+  settings: "settings",
   ellipsis: "ellipsis",
   lightbulb: "lightbulb",
   minus: "minus",
@@ -107,6 +113,10 @@ const iconPaths = {
     ["path", { d: "M7 16h10" }],
     ["path", { d: "M8 12h.01" }],
     ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2" }],
+  ],
+  settings: [
+    ["circle", { cx: "12", cy: "12", r: "3" }],
+    ["path", { d: "M12 2l1.5 2.2 2.5.4 2-1.3 2.7 2.7-1.3 2 .4 2.5L22 12l-2.2 1.5-.4 2.5 1.3 2-2.7 2.7-2-1.3-2.5.4L12 22l-1.5-2.2-2.5-.4-2 1.3L3.3 18l1.3-2-.4-2.5L2 12l2.2-1.5.4-2.5-1.3-2L6 3.3l2 1.3 2.5-.4z" }],
   ],
   ellipsis: [
     ["circle", { cx: "12", cy: "12", r: "1" }],

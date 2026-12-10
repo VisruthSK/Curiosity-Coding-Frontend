@@ -494,9 +494,20 @@ export default function CsvCoder() {
                   Review
                 </Button>
               ) : null}
+              <Button
+                className="sm:w-auto"
+                onClick={() => setModal({ type: "start-over", target: "csv" })}
+                variant="secondarySmall"
+              >
+                <Icon name="rotateCcw" size={16} />
+                Start over
+              </Button>
               <div className="relative">
                 <Button
-                  className="sm:w-auto"
+                  className="h-[38px] sm:w-auto"
+                  aria-label="Settings"
+                  aria-expanded={showKeybindSettings}
+                  data-coding-settings
                   data-keybinds-toggle
                   onClick={() => {
                     if (showKeybindSettings) {
@@ -507,8 +518,7 @@ export default function CsvCoder() {
                   }}
                   variant="secondarySmall"
                 >
-                  <Icon name="keyboard" size={16} />
-                  Keybinds
+                  <Icon name="settings" size={16} />
                 </Button>
                 {!isDesktop && showKeybindSettings ? (
                   <div className="absolute right-0 top-full z-10 mt-2">
@@ -528,14 +538,6 @@ export default function CsvCoder() {
                   </div>
                 ) : null}
               </div>
-              <Button
-                className="sm:w-auto"
-                onClick={() => setModal({ type: "start-over", target: "csv" })}
-                variant="secondarySmall"
-              >
-                <Icon name="rotateCcw" size={16} />
-                Start over
-              </Button>
             </div>
           </div>
 
@@ -544,7 +546,6 @@ export default function CsvCoder() {
               <span>
                 {sessionState.isOverview ? "Overview" : `Question ${rowNumber} of ${sessionState.rows.length}`}
               </span>
-              <span>{saveStatus}</span>
             </div>
             <progress
               aria-label="Coding progress"

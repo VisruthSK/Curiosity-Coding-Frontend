@@ -55,7 +55,10 @@ export function useCsvExport(
     const isReview = /compare|alignment/i.test(fileName);
     const exportFields = isReview ? CODING_FIELDS : fields.filter(f => f !== "__QuestionNumber");
 
-    const exportRows = rows.map((row) => {
+    const orderedRows = fields.includes("__QuestionNumber")
+      ? [...rows].sort((a, b) => Number(a.__QuestionNumber) - Number(b.__QuestionNumber))
+      : rows;
+    const exportRows = orderedRows.map((row) => {
       // Normalize fields, ensuring only relevant fields are exported
       const nextRow = normalizeRow(row, exportFields);
       nextRow[LABEL_FIELD] = isBlankOrNA(nextRow[LABEL_FIELD]) ? "NA" : nextRow[LABEL_FIELD];

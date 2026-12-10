@@ -48,11 +48,79 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+test("lays out question details and shows only available reference and flag data", async ({ page }) => {
+  const csvPath = createCsvFixture("compare.csv", [
+    "Class,id,Day,Date,Question,Student Coding,Reference,ReferenceNotes,ReferenceFlag,Vote,Votes,TotalVotes,Amy,AmyNotes,AmyFlag,Ben,BenNotes,BenFlag,Label,Notes,Flag",
+    'Chance 2025 Spring STAT 217,1,Day 1,2025-04-07,Why?,"First\\, second",NA,NA,NA,2b,1,4,2b,A long note that should be visible without truncation,NA,2b,NA,NA,NA,NA,NA',
+    "Chance 2025 Spring STAT 217,2,Day 2,2025-04-08,How?,NA,2b,Useful reference,TRUE,2b,2,2,2b,Another note,TRUE,2b,NA,NA,NA,NA,NA",
+  ].join("\n"));
+  await page.getByLabel("First name").fill("Test");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(csvPath);
+  const metadata = page.locator("dt").filter({ hasText: /^(Class|Day|Date)$/ });
+  await expect(metadata).toHaveCount(3);
+  const positions = await metadata.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  expect(new Set(positions).size).toBe(1);
+  const studentCoding = page.locator("dt").filter({ hasText: /^Student Coding$/ }).locator("..");
+  await expect(studentCoding).toContainText("First, second");
+  expect(await studentCoding.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(
+    await studentCoding.locator("..").evaluate(element => element.getBoundingClientRect().width), 0,
+  );
+  await expect(page.locator("dt").filter({ hasText: /^Votes$/ })).toHaveCount(0);
+  await expect(page.locator("dt").filter({ hasText: /^Reference/ })).toHaveCount(0);
+  await page.getByText("Show detailed coder notes").click();
+  const coderRows = page.locator("details").first().locator(":scope > div > div");
+  const codePositions = await coderRows.evaluateAll(rows => rows.map(row => row.children[1].getBoundingClientRect().left));
+  expect(new Set(codePositions).size).toBe(1);
+  await expect(coderRows.first().locator("span").first()).not.toContainText(":");
+  await expect(page.getByText("A long note that should be visible without truncation")).toBeVisible();
+  await expect(page.getByText("⚑ Flagged")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.locator("dt").filter({ hasText: /^Reference$/ })).toBeVisible();
+  if (!(await page.locator("details").first().evaluate(element => element.hasAttribute("open")))) {
+    await page.getByText("Show detailed coder notes").click();
+  }
+  await expect(page.getByText("⚑ Flagged")).toBeVisible();
+});
+
 test("browser mode does not show desktop window controls", async ({ page }) => {
   await expect(page.locator("[data-desktop-topbar]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Minimize" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Maximize" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
+});
+
+test("review filters preserve question identity and show previews", async ({ page }) => {
+  const csvPath = createCsvFixture("compare.csv", [
+    "Class,id,Day,Date,Question,Student Coding,Amy,AmyFlag,Ben,BenFlag,Cat,Label,Notes,Flag",
+    "Example,1,Day 1,2025-01-01,First question?,NA,2a,NA,2a,NA,2d,NA,NA,NA",
+    "Example,2,Day 1,2025-01-01,Second question?,NA,2a,TRUE,2d,NA,2b,NA,NA,NA",
+    "Example,3,Day 1,2025-01-01,Third question?,NA,2a,NA,2a,NA,2a,2a,NA,NA",
+  ].join("\n"));
+  await page.getByLabel("First name").fill("Test");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(csvPath);
+  await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
+  const startOverHeight = await page.getByRole("button", { name: "Start over" }).evaluate(element => element.getBoundingClientRect().height);
+  const settingsHeight = await page.getByRole("button", { name: "Settings" }).evaluate(element => element.getBoundingClientRect().height);
+  expect(settingsHeight).toBe(startOverHeight);
+  await page.getByRole("button", { name: /Review/ }).click();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toHaveClass(/bg-amber-200/);
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ }).getByText("1/3", { exact: true })).toHaveClass(/text-red-700/);
+  await expect(page.getByRole("button", { name: /Question 1.*First question/ }).getByText("2/3", { exact: true })).not.toHaveClass(/text-red-700/);
+  const noCoding = page.getByRole("button", { name: /Question 1.*First question/ }).getByText("No coding", { exact: true });
+  const coding = page.getByRole("button", { name: /Question 3.*Third question/ }).getByText("Coding", { exact: true });
+  expect((await noCoding.boundingBox())?.height).toBe((await coding.boundingBox())?.height);
+  await page.getByRole("button", { name: "Disagreement" }).click();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 1/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Flagged", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
+  await page.getByRole("button", { name: "Uncoded" }).click();
+  await expect(page.getByRole("button", { name: /Question 3/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /Question 2.*Second question/ }).click();
+  await expect(page.getByText("Second question?", { exact: true })).toBeVisible();
 });
 
 test("rejects a CSV that lacks the schema columns", async ({ page }) => {
@@ -137,7 +205,7 @@ test("codes rows, reviews completion, and exports with title-cased name", async 
   await expect(firstQuestion).toHaveClass(/bg-amber-200/);
   await expect(firstQuestion).toContainText("Coding");
   await expect(firstQuestion).toContainText("Note");
-  await expect(page.getByText("Flagged")).toHaveCount(0);
+  await expect(firstQuestion.getByText("Flagged")).toHaveCount(0);
   await expect(page.getByText("No flag")).toHaveCount(0);
   await expect(secondQuestion).toContainText("Coding");
   await expect(secondQuestion).toContainText("No note");
@@ -228,7 +296,7 @@ test("shows compare coder summary for compare files with coder columns", async (
 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
-  await expect(page.getByText(/^Agreement:/)).toBeVisible();
+  await expect(page.getByText("1/2", { exact: true })).toBeVisible();
 });
 
 test("preserves CSV shape and escaped values on export", async ({ page }) => {
@@ -340,6 +408,75 @@ test("randomizes loaded rows and keeps no-question coding last", async ({ page }
     "Example context",
     "No question",
   ]);
+});
+
+test("question numbers follow the input through shuffling, reload, and export", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Math, "random", { configurable: true, value: () => 0 });
+  });
+  await page.goto("/");
+  const csvPath = createCsvFile("numbering.csv", [
+    '2026-03-01,"First question?",First,NA,NA',
+    '2026-03-02,"Second question?",Second,NA,NA',
+    '2026-03-03,"Third question?",Third,NA,NA',
+  ]);
+  await page.getByLabel("First name").fill("Ivy");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(csvPath);
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.sessionStorage.setItem("__test_preserve_ls", "1"));
+  await page.waitForFunction(() => window.localStorage.getItem("curiosity-coding-tool:v1")?.includes("__QuestionNumber"));
+  await page.reload();
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Review" }).click();
+  await expect(page.getByRole("button", { name: /Question 1.*First question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 3.*Third question/ })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const path = await (await download).path();
+  expect(path).toBeTruthy();
+  const exported = readFileSync(path!, "utf8");
+  expect(exported.indexOf("First question?")).toBeLessThan(exported.indexOf("Second question?"));
+  expect(exported.indexOf("Second question?")).toBeLessThan(exported.indexOf("Third question?"));
+  await page.getByRole("button", { name: "Start next CSV" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(path!);
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+});
+
+test("question numbers survive three exports in independent browser contexts", async ({ browser }) => {
+  let csv = [
+    codingHeader.join(","),
+    "Example,101,Day 1,2026-03-01,First question?,First,NA,NA,NA",
+    "Example,205,Day 1,2026-03-02,Second question?,Second,NA,NA,NA",
+    "Example,309,Day 1,2026-03-03,Third question?,Third,NA,NA,NA",
+  ].join("\n");
+  for (const [round, random] of [0, 0.99, 0.4].entries()) {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    await page.addInitScript(value => {
+      Object.defineProperty(Math, "random", { configurable: true, value: () => value });
+    }, random);
+    await page.goto("/");
+    await page.getByLabel("First name").fill("Ivy");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Select CSV file").setInputFiles(createCsvFixture(`round-${round}.csv`, csv));
+    await page.getByRole("button", { name: "Review" }).click();
+    for (const [number, question] of [[1, "First"], [2, "Second"], [3, "Third"]] as const) {
+      await expect(page.getByRole("button", { name: new RegExp(`Question ${number}.*${question} question`) })).toBeVisible();
+    }
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const path = await (await download).path();
+    expect(path).toBeTruthy();
+    csv = readFileSync(path!, "utf8");
+    expect(csv.indexOf("First question?")).toBeLessThan(csv.indexOf("Second question?"));
+    expect(csv.indexOf("Second question?")).toBeLessThan(csv.indexOf("Third question?"));
+    await context.close();
+  }
 });
 
 test("mobile coding layout keeps controls visible without horizontal overflow", async ({ page }) => {
@@ -483,8 +620,11 @@ test("keybind settings popover rebinds shortcuts", async ({ page }) => {
   await expect(page.getByText("First question?")).toBeVisible();
 
   // Open keybind settings
-  await page.getByRole("button", { name: "Keybinds" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByText("Keyboard shortcuts")).toBeVisible();
+  const initialTheme = await page.locator("html").getAttribute("data-theme");
+  await page.getByRole("button", { name: "Switch light / dark" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", initialTheme!);
 
   // Rebind "Next" to Ctrl+ArrowDown — click the Next keybind button, then press the combo
   await page.getByRole("button", { name: "Rebind Next shortcut" }).click();
@@ -492,7 +632,7 @@ test("keybind settings popover rebinds shortcuts", async ({ page }) => {
   await page.keyboard.press("Control+ArrowDown");
 
   // Should show the new binding
-  await expect(page.getByText("Ctrl+↓")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rebind Next shortcut" })).toHaveText("Ctrl+↓");
 
   // The outside-click handler activates after the desktop webview delay.
   await page.waitForTimeout(150);
@@ -508,7 +648,7 @@ test("keybind settings popover rebinds shortcuts", async ({ page }) => {
   await expect(page.getByText("Second question?")).toBeVisible();
 
   // Open popover again and reset to defaults
-  await page.getByRole("button", { name: "Keybinds" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByText("Keyboard shortcuts")).toBeVisible();
   await page.getByText("Reset to defaults").click();
   await expect(page.getByRole("button", { name: "Rebind Next shortcut" })).toHaveText("Ctrl+Enter");
@@ -569,7 +709,7 @@ test("keybind settings button remains available on touch devices", async ({ brow
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Select CSV file").setInputFiles(csvPath);
 
-  await expect(page.getByRole("button", { name: "Keybinds" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
 
   await context.close();
 });
@@ -848,6 +988,11 @@ test("reviews alignment disagreements first with stable question numbers", async
   await expect(cards.nth(3)).toContainText("Question 3");
   await expect(cards.nth(3)).toContainText("Unanswered");
   await expect(cards.nth(0)).not.toContainText("No coding");
+  const statusCenters = await Promise.all(["Coding", "No note", "Disagrees"].map(async text => {
+    const box = await cards.nth(0).getByText(text, { exact: true }).boundingBox();
+    return box!.y + box!.height / 2;
+  }));
+  expect(Math.max(...statusCenters) - Math.min(...statusCenters)).toBeLessThan(1);
   await cards.nth(0).click();
   const codings = page.getByText("Codings").locator("xpath=..");
   await expect(codings.getByText("2b").first()).toBeVisible();

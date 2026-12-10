@@ -86,6 +86,10 @@ body {
   display: none;
 }
 
+body:has([data-coding-settings]) > .theme-toggle {
+  display: none;
+}
+
 :root.dark .theme-toggle {
   background: rgba(23, 23, 23, 0.85);
   border-color: #262626;
@@ -126,14 +130,6 @@ astro-dev-toolbar {
 :root.dark .coding-progress,
 :root.dark .coding-progress::-webkit-progress-bar {
   background: #262626;
-}
-
-:root.dark .coding-progress::-webkit-progress-value {
-  background: #1d4ed8;
-}
-
-:root.dark .coding-progress::-moz-progress-bar {
-  background: #1d4ed8;
 }
 
 button,

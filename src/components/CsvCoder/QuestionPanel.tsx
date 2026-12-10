@@ -1,6 +1,6 @@
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { isTauriDesktop } from "./utils";
+import { coderFields, isBlankOrNA, isTauriDesktop } from "./utils";
 
 const RUBRIC_URL =
   "https://www.dropbox.com/scl/fi/hk484lt52g8u4j87q8wcg/RubricApril2026.xlsx";
@@ -59,19 +59,9 @@ export function QuestionPanel({
   questionSectionRef,
   questionNumber,
 }: QuestionPanelProps) {
-  const standardFieldsSet = new Set([
-    "question", "student coding", "reference", "referencenotes",
-    "vote", "votes", "totalvotes", "label", "notes", "flag", "id", "class", "day", "date", "referenceflag", "__questionnumber"
-  ]);
-
   const keys = Object.keys(currentRow || {});
-  const coderKeys = isCompareFile
-    ? keys.filter(key => {
-        const k = key.toLowerCase();
-        const value = String(currentRow?.[key] ?? "").trim();
-        return !standardFieldsSet.has(k) && !k.endsWith("notes") && !k.endsWith("flag") &&
-          value !== "" && value.toLowerCase() !== "na";
-      })
+  const coderKeys = isCompareFile && currentRow
+    ? coderFields(currentRow).filter(key => !isBlankOrNA(currentRow[key]))
     : [];
 
   const coderRelatedKeysSet = new Set<string>();
@@ -82,13 +72,13 @@ export function QuestionPanel({
   });
 
   const requiredCompareFields = [
-    "Student Coding", "Reference", "ReferenceNotes", "ReferenceFlag", "Vote", "Votes",
+    "Student Coding", "Reference", "ReferenceNotes", "ReferenceFlag", "Vote",
   ];
   const compareFields = [...new Set([...detailFields, ...(isCompareFile ? requiredCompareFields.filter(field => !isAlignmentFile || !["Vote", "Votes"].includes(field)) : [])])];
   const filteredDetailFields = compareFields.filter((field) => {
     const fLower = field.toLowerCase();
-    if (coderRelatedKeysSet.has(fLower) || fLower === "totalvotes" || fLower === "__questionnumber") return false;
-    if (requiredCompareFields.some((required) => required.toLowerCase() === fLower)) return true;
+    if (coderRelatedKeysSet.has(fLower) || fLower === "votes" || fLower === "totalvotes" || fLower === "__questionnumber") return false;
+    if (fLower === "vote" && coderKeys.length > 0) return true;
     const value = String(currentRow?.[field] ?? "").trim();
     return value !== "" && value.toLowerCase() !== "na";
   });
@@ -106,9 +96,10 @@ export function QuestionPanel({
     }
     codeToCoders[code].push({ name: key, notes, flagged });
   });
+  const hasCoderFlags = Object.values(codeToCoders).some(coders => coders.some(coder => coder.flagged));
 
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-lg p-4 sm:p-5 lg:p-6 xl:min-h-0 xl:overflow-y-auto" ref={questionSectionRef}>
+    <section className={styles.panel} ref={questionSectionRef}>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -149,7 +140,7 @@ export function QuestionPanel({
             aria-pressed={isCurrentRowFlagged}
             className={`md:ml-auto ${
               isCurrentRowFlagged
-                ? "border-amber-500 bg-amber-200 text-amber-950 hover:border-amber-600 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-500/30 dark:text-amber-50 dark:hover:border-amber-200 dark:hover:bg-amber-500/40"
+                ? styles.flagged
                 : ""
             }`}
             onClick={onToggleFlag}
@@ -161,13 +152,13 @@ export function QuestionPanel({
         </div>
       </div>
 
-      <dl className="grid gap-3 lg:gap-4">
+      <dl className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         {filteredDetailFields.map((field) => (
           <div
             className={
               field === "Question"
-                ? "rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:p-5 xl:p-6"
-                : "grid gap-1 border-b border-stone-100 pb-3 dark:border-neutral-800 last:border-b-0"
+                ? "rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:col-span-3 sm:p-5 xl:p-6"
+                : field.toLowerCase() === "student coding" ? "grid gap-1 sm:col-span-3" : "grid gap-1"
             }
             key={field}
           >
@@ -219,34 +210,15 @@ export function QuestionPanel({
                   return hasMajority && majorityCode && majorityCode.toLowerCase() !== "na" ? majorityCode : "NA";
                 }
                 
-                if (fLower === "votes") {
-                  if (currentRow?.["Votes"] !== undefined && currentRow?.["TotalVotes"] !== undefined) {
-                    const v = String(currentRow["Votes"]).trim();
-                    const tv = String(currentRow["TotalVotes"]).trim();
-                    if (v && tv && v.toLowerCase() !== "na" && tv.toLowerCase() !== "na") {
-                      return `${v}/${tv}`;
-                    }
-                  }
-                  const codes = coderKeys
-                    .map(k => (currentRow?.[k] || "").trim())
-                    .filter(c => c && c.toLowerCase() !== "na");
-                  const freq: Record<string, number> = {};
-                  codes.forEach(c => {
-                    freq[c] = (freq[c] || 0) + 1;
-                  });
-                  const maxFreq = Math.max(...Object.values(freq));
-                  return `${codes.length > 0 ? maxFreq : 0}/${coderKeys.length}`;
-                }
-                
                 const value = String(currentRow?.[field] ?? "").trim();
-                return value && value.toLowerCase() !== "na" ? value : "NA";
+                return value && value.toLowerCase() !== "na" ? value.replace(/\\,/g, ",") : "NA";
               })()}
             </dd>
           </div>
         ))}
 
         {Object.keys(codeToCoders).length > 0 && (
-          <div className="grid gap-1 border-b border-stone-100 pb-3 dark:border-neutral-800 last:border-b-0">
+          <div className="grid gap-1 border-b border-stone-100 pb-3 dark:border-neutral-800 last:border-b-0 sm:col-span-3">
             <dt className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Codings</dt>
             <dd className="mt-1 flex flex-wrap gap-2">
               {Object.entries(codeToCoders).map(([code, coders]) => {
@@ -261,7 +233,7 @@ export function QuestionPanel({
                 );
               })}
             </dd>
-            <details className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+            <details className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
               <summary className="cursor-pointer font-medium hover:text-neutral-900 dark:hover:text-neutral-200">
                 Show detailed coder notes
               </summary>
@@ -275,21 +247,19 @@ export function QuestionPanel({
                   const flagged = flagKey ? String(currentRow?.[flagKey] || "").trim().toUpperCase() === "TRUE" : false;
                   const showFlagVal = flagged ? "Flagged" : "";
                   return (
-                    <div key={key} className="grid gap-4 py-0.5 grid-cols-3">
-                      <div className="flex justify-between">
-                        <span className="font-semibold text-neutral-700 dark:text-neutral-300">{key}:</span>
-                        <span className="font-mono text-neutral-900 dark:text-neutral-100">{code || "NA"}</span>
-                      </div>
-                      <div className="text-neutral-600 dark:text-neutral-400 text-right truncate" title={showNotesVal}>
+                    <div key={key} className={`grid gap-x-3 py-0.5 ${hasCoderFlags ? "grid-cols-[minmax(0,6rem)_3rem_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,6rem)_3rem_minmax(0,1fr)]"}`}>
+                      <span className="break-words font-semibold text-neutral-700 dark:text-neutral-300">{key}</span>
+                      <span className="font-mono text-neutral-900 dark:text-neutral-100">{code || "NA"}</span>
+                      <div className="min-w-0 whitespace-pre-wrap break-words text-neutral-600 dark:text-neutral-400" title={showNotesVal}>
                         {showNotesVal || <span className="text-neutral-300 dark:text-neutral-700">—</span>}
                       </div>
-                      <div className="text-neutral-600 dark:text-neutral-400 text-right truncate font-medium" title={showFlagVal}>
+                      {hasCoderFlags && <div className="text-neutral-600 dark:text-neutral-400 text-right font-medium" title={showFlagVal}>
                         {showFlagVal ? (
                           <span className="text-amber-700 dark:text-amber-300">⚑ Flagged</span>
                         ) : (
                           <span className="text-neutral-300 dark:text-neutral-700">—</span>
                         )}
-                      </div>
+                      </div>}
                     </div>
                   );
                 })}
