@@ -99,7 +99,7 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
                 Question {row.__QuestionNumber || index + 1}
               </span>
               <span className="line-clamp-2 text-sm leading-5 text-neutral-700 dark:text-neutral-300">{(row.Question || "").replace(/\\,/g, ",")}</span>
-              <span className="mt-auto flex flex-wrap items-start gap-2">
+              <span className="mt-auto flex flex-wrap items-center gap-2">
                 <StatusPill active={hasCoding} activeText="Coding" inactiveText="No coding" />
                 <StatusPill active={hasNotes} activeText="Note" inactiveText="No note" />
                 {isAlignmentFile && (
