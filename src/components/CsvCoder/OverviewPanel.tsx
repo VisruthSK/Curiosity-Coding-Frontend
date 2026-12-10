@@ -31,6 +31,35 @@ function hasFlag(row: CsvRow) {
     key.toLowerCase().endsWith("flag") && String(row[key] ?? "").trim().toUpperCase() === "TRUE");
 }
 
+function CompareStatus({ row, hasCoding }: { row: CsvRow; hasCoding: boolean }) {
+  const coderKeys = coderFields(row);
+  if (!coderKeys.length) return null;
+
+  const { votes, total } = agreement(row);
+  const flaggedCount = coderKeys.filter(key => {
+    const flagKey = Object.keys(row).find(k => k.toLowerCase() === `${key.toLowerCase()}flag`);
+    return flagKey && String(row[flagKey] || "").trim().toUpperCase() === "TRUE";
+  }).length;
+
+  return (
+    <span className="inline-flex items-center gap-2 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+      <span className={votes <= total / 2 && !hasCoding
+        ? "inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 dark:border-red-900/30 dark:bg-red-950/20 dark:text-red-300"
+        : styles.statusInactive}>
+        {votes}/{total}
+      </span>
+      {flaggedCount > 0 && (
+        <span>
+          Flags:{" "}
+          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:border-amber-700 dark:bg-amber-950/20 dark:text-amber-300">
+            {flaggedCount}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow }: OverviewPanelProps) {
   const [filter, setFilter] = useState<"all" | "uncoded" | "flagged" | "disagreement">("all");
   const filters = [["all", "All"], ["uncoded", "Uncoded"], ["flagged", "Flagged"], ["disagreement", "Disagreement"]] as const;
@@ -46,7 +75,7 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
     return true;
   });
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-lg p-4 sm:p-5 lg:p-6 xl:col-span-2 xl:min-h-0 xl:overflow-y-auto">
+    <section className={`${styles.panel} xl:col-span-2`}>
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300">
         <Icon name="listChecks" />
         Overview
@@ -68,23 +97,12 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
           const hasNotes = !isBlankOrNA(row[NOTES_FIELD]);
           const isFlagged = hasFlag(row);
 
-          const keys = Object.keys(row || {});
-          const coderKeys = isCompareFile ? coderFields(row) : [];
-
-          // Check flags per coder
-          const coderFlags = coderKeys.map(key => {
-            const flagKey = keys.find(k => k.toLowerCase() === (key.toLowerCase() + "flag"));
-            const flagged = flagKey ? String(row[flagKey] || "").trim().toUpperCase() === "TRUE" : false;
-            return { coder: key, flagged };
-          });
 
           return (
             <button
-              className={
-                isFlagged
-                  ? "flex flex-col items-start gap-3 rounded-lg border border-amber-500 bg-amber-200 p-3 text-left text-amber-950 transition hover:border-amber-600 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-500/30 dark:text-amber-50 dark:hover:border-amber-200 dark:hover:bg-amber-500/40 cursor-pointer w-full"
-                  : `flex flex-col items-start gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-left dark:border-neutral-800 dark:bg-neutral-800 cursor-pointer w-full ${styles.interactiveSurface}`
-              }
+              className={`flex w-full cursor-pointer flex-col items-start gap-3 rounded-lg border p-3 text-left transition ${
+                isFlagged ? styles.flagged : `border-stone-200 bg-stone-50 dark:border-neutral-800 dark:bg-neutral-800 ${styles.interactiveSurface}`
+              }`}
               key={`${row.Question ?? "row"}-${index}`}
               onClick={() => onOpenRow(index)}
               type="button"
@@ -102,49 +120,13 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
               <span className="mt-auto flex flex-wrap items-center gap-2">
                 <StatusPill active={hasCoding} activeText="Coding" inactiveText="No coding" />
                 <StatusPill active={hasNotes} activeText="Note" inactiveText="No note" />
-                {isAlignmentFile && (
-                <span className={alignmentStatus(row) === "Disagrees"
-                  ? "text-xs font-semibold text-red-700 dark:text-red-400"
-                  : "text-xs font-semibold text-neutral-600 dark:text-neutral-400"}>
-                  {alignmentStatus(row)}
-                </span>
-              )}
-              {!isAlignmentFile && coderKeys.length > 0 && (() => {
-                const { votes: votesVal, total: totalVotesVal } = agreement(row);
-
-                const ratioText = `${votesVal}/${totalVotesVal}`;
-                const isNoMajority = votesVal <= totalVotesVal / 2;
-                const highlightRed = isNoMajority && !hasCoding;
-
-                // Get flagged coder names
-                const flaggedCount = coderFlags.filter(f => f.flagged).length;
-
-                return (
-                  <>
-                    <span className="inline-flex items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">
-                      <span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold ${
-                            highlightRed
-                              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900/30 dark:bg-red-950/20 dark:text-red-300"
-                              : "border-stone-200 bg-white text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
-                          }`}
-                        >
-                          {ratioText}
-                        </span>
-                      </span>
-                      {flaggedCount > 0 && (
-                        <span>
-                          Flags:{" "}
-                          <span className="font-mono px-1.5 py-0.5 rounded text-[10px] border border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/20 dark:text-amber-300">
-                            {flaggedCount}
-                          </span>
-                        </span>
-                      )}
-                    </span>
-                  </>
-                );
-              })()}
+                {isAlignmentFile ? (
+                  <span className={alignmentStatus(row) === "Disagrees"
+                    ? "text-xs font-semibold text-red-700 dark:text-red-400"
+                    : "text-xs font-semibold text-neutral-600 dark:text-neutral-400"}>
+                    {alignmentStatus(row)}
+                  </span>
+                ) : isCompareFile && <CompareStatus row={row} hasCoding={hasCoding} />}
               </span>
             </button>
           );

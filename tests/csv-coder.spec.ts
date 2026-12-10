@@ -988,6 +988,11 @@ test("reviews alignment disagreements first with stable question numbers", async
   await expect(cards.nth(3)).toContainText("Question 3");
   await expect(cards.nth(3)).toContainText("Unanswered");
   await expect(cards.nth(0)).not.toContainText("No coding");
+  const statusCenters = await Promise.all(["Coding", "No note", "Disagrees"].map(async text => {
+    const box = await cards.nth(0).getByText(text, { exact: true }).boundingBox();
+    return box!.y + box!.height / 2;
+  }));
+  expect(Math.max(...statusCenters) - Math.min(...statusCenters)).toBeLessThan(1);
   await cards.nth(0).click();
   const codings = page.getByText("Codings").locator("xpath=..");
   await expect(codings.getByText("2b").first()).toBeVisible();

@@ -1,6 +1,6 @@
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { isTauriDesktop } from "./utils";
+import { coderFields, isBlankOrNA, isTauriDesktop } from "./utils";
 
 const RUBRIC_URL =
   "https://www.dropbox.com/scl/fi/hk484lt52g8u4j87q8wcg/RubricApril2026.xlsx";
@@ -59,19 +59,9 @@ export function QuestionPanel({
   questionSectionRef,
   questionNumber,
 }: QuestionPanelProps) {
-  const standardFieldsSet = new Set([
-    "question", "student coding", "reference", "referencenotes",
-    "vote", "votes", "totalvotes", "label", "notes", "flag", "id", "class", "day", "date", "referenceflag", "__questionnumber"
-  ]);
-
   const keys = Object.keys(currentRow || {});
-  const coderKeys = isCompareFile
-    ? keys.filter(key => {
-        const k = key.toLowerCase();
-        const value = String(currentRow?.[key] ?? "").trim();
-        return !standardFieldsSet.has(k) && !k.endsWith("notes") && !k.endsWith("flag") &&
-          value !== "" && value.toLowerCase() !== "na";
-      })
+  const coderKeys = isCompareFile && currentRow
+    ? coderFields(currentRow).filter(key => !isBlankOrNA(currentRow[key]))
     : [];
 
   const coderRelatedKeysSet = new Set<string>();
@@ -109,7 +99,7 @@ export function QuestionPanel({
   const hasCoderFlags = Object.values(codeToCoders).some(coders => coders.some(coder => coder.flagged));
 
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 rounded-lg p-4 sm:p-5 lg:p-6 xl:min-h-0 xl:overflow-y-auto" ref={questionSectionRef}>
+    <section className={styles.panel} ref={questionSectionRef}>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -150,7 +140,7 @@ export function QuestionPanel({
             aria-pressed={isCurrentRowFlagged}
             className={`md:ml-auto ${
               isCurrentRowFlagged
-                ? "border-amber-500 bg-amber-200 text-amber-950 hover:border-amber-600 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-500/30 dark:text-amber-50 dark:hover:border-amber-200 dark:hover:bg-amber-500/40"
+                ? styles.flagged
                 : ""
             }`}
             onClick={onToggleFlag}

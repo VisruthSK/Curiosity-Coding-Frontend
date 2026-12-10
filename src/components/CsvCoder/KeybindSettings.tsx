@@ -104,34 +104,16 @@ export function KeybindSettings({ config, isClosing, onChange, onReset, onClose 
       </div>
 
       <div className="grid gap-2">
-        <KeybindRow
-          label="Next"
-          keybind={captureTarget === "next" && captureValue ? captureValue : config.next}
-          isCapturing={captureTarget === "next"}
-          isBlocked={blockedWarning && captureTarget === "next"}
-          onClick={() => startCapture("next")}
-        />
-        <KeybindRow
-          label="Previous"
-          keybind={captureTarget === "previous" && captureValue ? captureValue : config.previous}
-          isCapturing={captureTarget === "previous"}
-          isBlocked={blockedWarning && captureTarget === "previous"}
-          onClick={() => startCapture("previous")}
-        />
-        <KeybindRow
-          label="Review"
-          keybind={captureTarget === "review" && captureValue ? captureValue : config.review}
-          isCapturing={captureTarget === "review"}
-          isBlocked={blockedWarning && captureTarget === "review"}
-          onClick={() => startCapture("review")}
-        />
-        <KeybindRow
-          label="Flag"
-          keybind={captureTarget === "flag" && captureValue ? captureValue : config.flag}
-          isCapturing={captureTarget === "flag"}
-          isBlocked={blockedWarning && captureTarget === "flag"}
-          onClick={() => startCapture("flag")}
-        />
+        {([ ["next", "Next"], ["previous", "Previous"], ["review", "Review"], ["flag", "Flag"] ] as const).map(([target, label]) => (
+          <KeybindRow
+            key={target}
+            label={label}
+            keybind={captureTarget === target && captureValue ? captureValue : config[target]}
+            isCapturing={captureTarget === target}
+            isBlocked={blockedWarning && captureTarget === target}
+            onClick={() => startCapture(target)}
+          />
+        ))}
       </div>
 
       {blockedWarning ? (
