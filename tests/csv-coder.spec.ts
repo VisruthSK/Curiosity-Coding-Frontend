@@ -101,8 +101,8 @@ test("review filters preserve question identity and show previews", async ({ pag
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Select CSV file").setInputFiles(csvPath);
   await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
-  const startOverHeight = await page.getByRole("button", { name: "Start over" }).evaluate(element => element.offsetHeight);
-  const settingsHeight = await page.getByRole("button", { name: "Settings" }).evaluate(element => element.offsetHeight);
+  const startOverHeight = await page.getByRole("button", { name: "Start over" }).evaluate(element => element.getBoundingClientRect().height);
+  const settingsHeight = await page.getByRole("button", { name: "Settings" }).evaluate(element => element.getBoundingClientRect().height);
   expect(settingsHeight).toBe(startOverHeight);
   await page.getByRole("button", { name: /Review/ }).click();
   await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
@@ -408,6 +408,75 @@ test("randomizes loaded rows and keeps no-question coding last", async ({ page }
     "Example context",
     "No question",
   ]);
+});
+
+test("question numbers follow the input through shuffling, reload, and export", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Math, "random", { configurable: true, value: () => 0 });
+  });
+  await page.goto("/");
+  const csvPath = createCsvFile("numbering.csv", [
+    '2026-03-01,"First question?",First,NA,NA',
+    '2026-03-02,"Second question?",Second,NA,NA',
+    '2026-03-03,"Third question?",Third,NA,NA',
+  ]);
+  await page.getByLabel("First name").fill("Ivy");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(csvPath);
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.sessionStorage.setItem("__test_preserve_ls", "1"));
+  await page.waitForFunction(() => window.localStorage.getItem("curiosity-coding-tool:v1")?.includes("__QuestionNumber"));
+  await page.reload();
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Review" }).click();
+  await expect(page.getByRole("button", { name: /Question 1.*First question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 2.*Second question/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Question 3.*Third question/ })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const path = await (await download).path();
+  expect(path).toBeTruthy();
+  const exported = readFileSync(path!, "utf8");
+  expect(exported.indexOf("First question?")).toBeLessThan(exported.indexOf("Second question?"));
+  expect(exported.indexOf("Second question?")).toBeLessThan(exported.indexOf("Third question?"));
+  await page.getByRole("button", { name: "Start next CSV" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(path!);
+  await expect(page.getByText("Second question?")).toBeVisible();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
+});
+
+test("question numbers survive three exports in independent browser contexts", async ({ browser }) => {
+  let csv = [
+    codingHeader.join(","),
+    "Example,101,Day 1,2026-03-01,First question?,First,NA,NA,NA",
+    "Example,205,Day 1,2026-03-02,Second question?,Second,NA,NA,NA",
+    "Example,309,Day 1,2026-03-03,Third question?,Third,NA,NA,NA",
+  ].join("\n");
+  for (const [round, random] of [0, 0.99, 0.4].entries()) {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    await page.addInitScript(value => {
+      Object.defineProperty(Math, "random", { configurable: true, value: () => value });
+    }, random);
+    await page.goto("/");
+    await page.getByLabel("First name").fill("Ivy");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Select CSV file").setInputFiles(createCsvFixture(`round-${round}.csv`, csv));
+    await page.getByRole("button", { name: "Review" }).click();
+    for (const [number, question] of [[1, "First"], [2, "Second"], [3, "Third"]] as const) {
+      await expect(page.getByRole("button", { name: new RegExp(`Question ${number}.*${question} question`) })).toBeVisible();
+    }
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const path = await (await download).path();
+    expect(path).toBeTruthy();
+    csv = readFileSync(path!, "utf8");
+    expect(csv.indexOf("First question?")).toBeLessThan(csv.indexOf("Second question?"));
+    expect(csv.indexOf("Second question?")).toBeLessThan(csv.indexOf("Third question?"));
+    await context.close();
+  }
 });
 
 test("mobile coding layout keeps controls visible without horizontal overflow", async ({ page }) => {

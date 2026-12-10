@@ -95,7 +95,7 @@ export function KeybindSettings({ config, isClosing, onChange, onReset, onClose 
     >
       <div className="mb-3 flex items-center justify-between border-b border-stone-200 pb-3 dark:border-neutral-700">
         <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">Theme</span>
-        <button className="rounded border border-stone-200 px-2 py-1 text-xs font-medium dark:border-neutral-700" onClick={() => document.querySelector<HTMLButtonElement>(".theme-toggle")?.click()} type="button">
+        <button className="rounded border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400" onClick={() => document.querySelector<HTMLButtonElement>(".theme-toggle")?.click()} type="button">
           Switch light / dark
         </button>
       </div>
