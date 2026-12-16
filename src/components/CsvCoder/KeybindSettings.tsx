@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Keybind, KeybindConfig } from "./keybinds";
 import { DEFAULT_KEYBINDS, formatKeybind, isBlockedKeybind, keybindFromEvent } from "./keybinds";
 
@@ -25,7 +25,7 @@ export function KeybindSettings({ config, isClosing, onChange, onReset, onClose 
     return () => clearTimeout(timeoutId);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!captureTarget) return;
 
     function handleKeyDown(event: KeyboardEvent) {
