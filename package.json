@@ -6,6 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "scripts": {
+    "update-version": "node scripts/update-version.mjs",
     "dev": "astro dev",
     "build": "astro check && astro build",
     "desktop:dev": "tauri dev",
