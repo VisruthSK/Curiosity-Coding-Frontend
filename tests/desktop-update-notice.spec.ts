@@ -66,6 +66,7 @@ test("desktop update notice stays hidden when no update is available", async ({ 
 });
 
 test("desktop update notice automatically installs and prompts for relaunch", async ({ page }) => {
+  const updateVersion = "9.8.7";
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await bootDesktopApp(page, {
@@ -75,18 +76,18 @@ test("desktop update notice automatically installs and prompts for relaunch", as
       date: "2026-06-29",
       rawJson: "{}",
       rid: 7,
-      version: "0.1.1",
+      version: updateVersion,
     },
   });
 
   // Verify "Update available" is shown first, and click "Install"
   await expect(page.getByText("Update available")).toBeVisible();
-  await expect(page.getByText("Version 0.1.1 is ready to download.")).toBeVisible();
+  await expect(page.getByText(`Version ${updateVersion} is ready to download.`)).toBeVisible();
   await page.getByRole("button", { name: "Install" }).click();
 
   // Once installed, the relaunch button is shown
   await expect(page.getByText("Update installed")).toBeVisible();
-  await expect(page.getByText("Version 0.1.1 is ready. Relaunch to apply.")).toBeVisible();
+  await expect(page.getByText(`Version ${updateVersion} is ready. Relaunch to apply.`)).toBeVisible();
   await page.getByRole("button", { name: "Relaunch" }).click();
 
   await expect
