@@ -1,80 +1,45 @@
+import * as Plot from "@observablehq/plot";
+import { useEffect, useRef } from "preact/hooks";
 import type { ModelCoding, ModelNote } from "./utils";
 
-const CHART_HEIGHT = 160;
-const BAR_WIDTH = 22;
-const BAR_GAP = 8;
-const AXIS_WIDTH = 36;
-const LABEL_HEIGHT = 22;
-const TOP_PADDING = 18;
-const GRID = [0, 0.25, 0.5, 0.75, 1];
-
-function percent(value: number) {
-  return `${Math.round(value * 100)}%`;
-}
-
 function Histogram({ note }: { note: ModelNote }) {
-  const width = AXIS_WIDTH + note.probabilities.length * (BAR_WIDTH + BAR_GAP);
-  const height = TOP_PADDING + CHART_HEIGHT + LABEL_HEIGHT;
-  const y = (value: number) => TOP_PADDING + CHART_HEIGHT * (1 - value);
-  const inSet = new Set(note.codeSet);
-  return (
-    <svg
-      aria-label={`Model probability for every code, highest ${note.code}`}
-      className="h-auto w-full max-w-full text-neutral-500 dark:text-neutral-400"
-      role="img"
-      viewBox={`0 0 ${width} ${height}`}
-    >
-      {GRID.map((tick) => (
-        <g key={tick}>
-          <line
-            className="stroke-stone-200 dark:stroke-neutral-800"
-            strokeWidth={1}
-            x1={AXIS_WIDTH}
-            x2={width}
-            y1={y(tick)}
-            y2={y(tick)}
-          />
-          <text className="fill-current text-[10px]" dominantBaseline="middle" textAnchor="end" x={AXIS_WIDTH - 6} y={y(tick)}>
-            {percent(tick)}
-          </text>
-        </g>
-      ))}
-      {note.probabilities.map(([code, probability], index) => {
-        const x = AXIS_WIDTH + BAR_GAP / 2 + index * (BAR_WIDTH + BAR_GAP);
-        const barHeight = Math.max(CHART_HEIGHT * probability, probability > 0 ? 1 : 0);
-        const top = TOP_PADDING + CHART_HEIGHT - barHeight;
-        const highlighted = inSet.has(code) || code === note.code;
-        return (
-          <g key={code}>
-            <title>{`${code}: ${(probability * 100).toFixed(1)}%${inSet.has(code) ? " (in the 90% code set)" : ""}`}</title>
-            <rect fill="transparent" height={CHART_HEIGHT + LABEL_HEIGHT} width={BAR_WIDTH + BAR_GAP} x={x - BAR_GAP / 2} y={TOP_PADDING} />
-            <rect
-              className={highlighted ? "fill-blue-600 dark:fill-blue-400" : "fill-blue-200 dark:fill-blue-900"}
-              height={barHeight}
-              rx={Math.min(4, barHeight / 2)}
-              width={BAR_WIDTH}
-              x={x}
-              y={top}
-            />
-            {code === note.code && (
-              <text className="fill-neutral-800 text-[10px] font-semibold dark:fill-neutral-200" textAnchor="middle" x={x + BAR_WIDTH / 2} y={top - 5}>
-                {percent(probability)}
-              </text>
-            )}
-            <text
-              className={`text-[11px] ${code === note.code ? "fill-neutral-900 font-semibold dark:fill-neutral-100" : "fill-current"}`}
-              textAnchor="middle"
-              x={x + BAR_WIDTH / 2}
-              y={TOP_PADDING + CHART_HEIGHT + 15}
-            >
-              {code}
-            </text>
-          </g>
-        );
-      })}
-      <line className="stroke-neutral-400 dark:stroke-neutral-600" strokeWidth={1} x1={AXIS_WIDTH} x2={width} y1={y(0)} y2={y(0)} />
-    </svg>
-  );
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const inSet = new Set(note.codeSet);
+    const data = note.probabilities.map(([code, probability]) => ({
+      code,
+      probability,
+      group: code === note.code ? "Top code" : inSet.has(code) ? "In the 90% code set" : "Other codes",
+    }));
+    const chart = Plot.plot({
+      width: Math.max(element.clientWidth, 320),
+      height: 220,
+      marginLeft: 44,
+      style: { background: "transparent", color: "currentColor", fontSize: "11px" },
+      x: { domain: note.probabilities.map(([code]) => code), label: null, padding: 0.25 },
+      y: { domain: [0, 1], grid: true, label: "Probability", tickFormat: "%" },
+      color: {
+        domain: ["Top code", "In the 90% code set", "Other codes"],
+        range: ["#2563eb", "#60a5fa", "#bfdbfe"],
+        legend: true,
+      },
+      marks: [
+        Plot.barY(data, {
+          x: "code",
+          y: "probability",
+          fill: "group",
+          rx: 3,
+          tip: { format: { y: (value: number) => `${(100 * value).toFixed(1)}%`, fill: false } },
+        }),
+        Plot.ruleY([0]),
+      ],
+    });
+    element.replaceChildren(chart);
+    return () => chart.remove();
+  }, [note]);
+  return <div aria-label={`Model probability for every code, highest ${note.code}`} className="w-full text-neutral-600 dark:text-neutral-300" ref={container} role="img" />;
 }
 
 function WordContributions({ note }: { note: ModelNote }) {

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@astrojs/preact": "^6.0.5",
+    "@observablehq/plot": "^0.6.19",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
