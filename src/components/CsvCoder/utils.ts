@@ -44,3 +44,143 @@ export function alignmentStatus(row: CsvRow): "Agrees" | "Disagrees" | "Unanswer
   const normalize = (value: string) => value.trim().replace(/;\s*/g, ";");
   return normalize(code) === normalize(row.Reference) ? "Agrees" : "Disagrees";
 }
+
+export const MODEL_NOTE_SCHEMA = "curiosity-model/1";
+
+export type ModelNote = {
+  code: string;
+  probabilities: [string, number][];
+  codeSet: string[];
+  versus: string | null;
+  words: string[];
+  phrases: Phrase[];
+  flip: [number, number, string] | null;
+  sameDay: SimilarQuestion[];
+  coded: SimilarQuestion[];
+};
+
+export type SimilarQuestion = { text: string; code: string; detail: string };
+
+function similarQuestions(value: unknown): SimilarQuestion[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is [string, string, string, ...unknown[]] => Array.isArray(item) && item.slice(0, 3).every((part) => typeof part === "string"))
+    .map(([text, code, detail]) => ({ text, code, detail }));
+}
+
+export function hasExplanation(note: ModelNote): boolean {
+  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0;
+}
+
+export type Phrase = [number, number, number];
+
+export type ModelCoding = { coder: string; note: ModelNote };
+
+function isPhrase(value: unknown, words: number): value is Phrase {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    Number.isInteger(value[0]) &&
+    Number.isInteger(value[1]) &&
+    0 <= value[0] &&
+    value[0] < value[1] &&
+    value[1] <= words &&
+    Number.isFinite(value[2])
+  );
+}
+
+export function parseModelNote(value: string | undefined): ModelNote | null {
+  const text = String(value ?? "").trim();
+  if (!text.startsWith("{")) return null;
+  let parsed: any;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (parsed?.schema !== MODEL_NOTE_SCHEMA || typeof parsed.code !== "string") return null;
+  const probabilities = Object.entries(parsed.probabilities ?? {})
+    .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (probabilities.length === 0) return null;
+  const words: string[] = Array.isArray(parsed.words) ? parsed.words.filter((w: unknown) => typeof w === "string") : [];
+  return {
+    code: parsed.code,
+    probabilities,
+    codeSet: Array.isArray(parsed.code_set) ? parsed.code_set.filter((c: unknown) => typeof c === "string") : [],
+    versus: typeof parsed.versus === "string" ? parsed.versus : null,
+    words,
+    phrases: Array.isArray(parsed.phrases) ? parsed.phrases.filter((p: unknown) => isPhrase(p, words.length)) : [],
+    flip:
+      Array.isArray(parsed.flip) && isPhrase([parsed.flip[0], parsed.flip[1], 0], words.length) && typeof parsed.flip[2] === "string"
+        ? parsed.flip
+        : null,
+    sameDay: similarQuestions(parsed.same_day),
+    coded: similarQuestions(parsed.coded),
+  };
+}
+
+function notesFor(row: CsvRow, coder: string): string | undefined {
+  const key = Object.keys(row).find((k) => k.toLowerCase() === `${coder.toLowerCase()}notes`);
+  return key ? row[key] : undefined;
+}
+
+export function modelCodings(row: CsvRow | undefined): ModelCoding[] {
+  if (!row) return [];
+  return coderFields(row).flatMap((coder) => {
+    const note = parseModelNote(notesFor(row, coder));
+    return note ? [{ coder, note }] : [];
+  });
+}
+
+export function hasModelCodings(rows: CsvRow[]): boolean {
+  return rows.some((row) => modelCodings(row).length > 0);
+}
+
+export function modelNoteSummary(note: ModelNote): string {
+  if (note.codeSet.length < 2) return "";
+  const shown = new Set([note.code, ...note.codeSet]);
+  return note.probabilities
+    .filter(([code]) => shown.has(code))
+    .sort(([, a], [, b]) => b - a)
+    .map(([code, probability]) => `${code} ${Math.round(probability * 100)}%`)
+    .join(", ");
+}
+
+export function coderAgreement(row: CsvRow): { votes: number; total: number } {
+  const counts = new Map<string, number>();
+  for (const key of coderFields(row)) {
+    if (isBlankOrNA(row[key])) continue;
+    const code = row[key].trim();
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  return { votes: Math.max(0, ...counts.values()), total };
+}
+
+export function modelEntropy(row: CsvRow): number | null {
+  const [coding] = modelCodings(row);
+  if (!coding) return null;
+  return coding.note.probabilities.reduce((sum, [, p]) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
+}
+
+export type RowOrder = "agreement" | "question" | "entropy";
+export type RowSort = { order: RowOrder; descending: boolean };
+export const DEFAULT_SORT: RowSort = { order: "agreement", descending: false };
+export const NATURAL_DIRECTION: Record<RowOrder, boolean> = { agreement: false, question: false, entropy: true };
+
+export function orderRows(rows: CsvRow[], { order, descending }: RowSort, isAlignment: boolean): CsvRow[] {
+  const number = (row: CsvRow) => Number(row.__QuestionNumber);
+  const key: Record<RowOrder, (row: CsvRow) => number> = {
+    question: number,
+    agreement: isAlignment
+      ? (row) => (alignmentStatus(row) === "Disagrees" ? 0 : 1)
+      : (row) => {
+          const { votes, total } = coderAgreement(row);
+          return total === 0 ? 0 : votes / total;
+        },
+    entropy: (row) => modelEntropy(row) ?? -1,
+  };
+  const sign = descending ? -1 : 1;
+  return [...rows].sort((a, b) => sign * (key[order](a) - key[order](b)) || number(a) - number(b));
+}

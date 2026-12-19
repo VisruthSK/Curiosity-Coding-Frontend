@@ -1,0 +1,161 @@
+import { expect, test } from "@playwright/test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test.use({ serviceWorkers: "block" });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto("/");
+});
+
+const codes = ["1a", "1b", "1c", "1d", "1e", "1f", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "2i", "3a", "3b", "3c"];
+
+function modelNote(top: string) {
+  const probabilities = Object.fromEntries(codes.map((code) => [code, code === top ? 0.62 : code === "2c" ? 0.2 : 0.18 / 16]));
+  return JSON.stringify({
+    schema: "curiosity-model/1",
+    code: top,
+    probabilities,
+    code_set: [top, "2c"],
+    versus: "2c",
+    words: ["Why", "do", "we", "use", "the", "sample", "variance", "instead?"],
+    phrases: [[3, 4, -0.2], [5, 7, 0.9]],
+    flip: [5, 7, "2c"],
+    same_day: [["Why divide by n minus one?", "2c", "model", 0.91]],
+    coded: [["What is the standard error of a mean?", "2a", "Other course", 0.88]],
+  });
+}
+
+function csvCell(value: string) {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function fixture(rows: string[]) {
+  const directory = mkdtempSync(join(tmpdir(), "curiosity-coding-"));
+  const path = join(directory, "compare.csv");
+  writeFileSync(path, rows.join("\n"), "utf8");
+  return path;
+}
+
+async function open(page: any, path: string) {
+  await page.getByLabel("First name").fill("Test");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(path);
+}
+
+const header = "Class,id,Day,Date,Question,Student Coding,Reference,ReferenceNotes,ReferenceFlag,Amy,AmyNotes,AmyFlag,Model,ModelNotes,ModelFlag,Label,Notes,Flag";
+
+test("coder notes show the model's code set, word contributions and every code's probability in code order", async ({ page }) => {
+  const path = fixture([
+    header.replaceAll("Amy", "Zoe"),
+    `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,close call,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`,
+  ]);
+  await open(page, path);
+  await expect(page.getByText("schema")).toHaveCount(0);
+  await page.getByText("Show detailed coder notes").click();
+  await expect(page.getByText("2g 62%, 2c 20%")).toBeVisible();
+  const notes = page.locator("details > div > div > span:first-child");
+  await expect(notes).toHaveText(["Zoe", "Model"]);
+  const chart = page.getByRole("img", { name: /probability for every code/ });
+  await expect(chart).toBeVisible();
+  const labels = await chart.locator("text").allTextContents();
+  expect(labels.filter((label) => /^\d[a-i]$/.test(label))).toEqual(codes);
+  await expect(page.locator("span[data-contribution]")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.locator("span[data-contribution]")).toHaveCount(2);
+  await expect(page.locator("span[data-contribution]").nth(1)).toHaveText(/^sample variance/);
+  await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
+});
+
+test("no model chart without a model coding", async ({ page }) => {
+  const path = fixture([header.replace(",Model,ModelNotes,ModelFlag", ""), "C,1,Day 1,2025-04-07,Why?,NA,NA,NA,NA,2b,note,NA,NA,NA,NA"]);
+  await open(page, path);
+  await page.getByText("Show detailed coder notes").click();
+  await expect(page.getByText("note", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: /probability for every code/ })).toHaveCount(0);
+  await expect(page.getByRole("switch")).toHaveCount(0);
+});
+
+function spreadNote(top: number) {
+  const rest = (1 - top) / (codes.length - 1);
+  const probabilities = Object.fromEntries(codes.map((code) => [code, code === "2a" ? top : rest]));
+  return JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [], phrases: [], flip: null });
+}
+
+test("review can be sorted by how split the model is", async ({ page }) => {
+  const row = (id: number, question: string, top: number) =>
+    `C,${id},Day 1,2025-04-07,${question},NA,NA,NA,NA,2a,NA,NA,2a,${csvCell(spreadNote(top))},NA,NA,NA,NA`;
+  await open(page, fixture([header, row(1, "Confident?", 0.95), row(2, "Torn?", 0.3), row(3, "Unsure?", 0.6)]));
+  await page.getByRole("button", { name: "Review" }).click();
+  const cards = page.locator("main button").filter({ hasText: /^Question \d/ });
+  await page.getByLabel("Sort by").selectOption("question");
+  await expect(cards.first()).toContainText("Confident?");
+  await page.getByLabel("Sort by").selectOption("entropy");
+  await expect(cards.nth(0)).toContainText("Torn?");
+  await expect(cards.nth(1)).toContainText("Unsure?");
+  await expect(cards.nth(2)).toContainText("Confident?");
+  await page.getByRole("button", { name: "Descending" }).click();
+  await expect(cards.nth(0)).toContainText("Confident?");
+  await expect(page.locator("main button").filter({ hasText: /Model 2a/ })).toHaveCount(0);
+});
+
+test("the explanation lists similar questions and opens a similar one from the same day", async ({ page }) => {
+  await open(
+    page,
+    fixture([
+      header,
+      `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,note,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`,
+      "C,2,Day 1,2025-04-07,Why divide by n minus one?,NA,NA,NA,NA,2c,note,NA,NA,NA,NA,NA,NA,NA",
+    ]),
+  );
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.locator("main button").filter({ hasText: "sample variance instead?" }).click();
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.getByText("Similar today")).toBeVisible();
+  await expect(page.getByText("What is the standard error of a mean?")).toBeVisible();
+  await page.getByRole("button", { name: /Why divide by n minus one\?/ }).click();
+  await expect(page.locator("dd").filter({ hasText: "Why divide by n minus one?" }).first()).toBeVisible();
+  await expect(page.getByText("sample variance instead?")).toHaveCount(0);
+});
+
+async function characterPositions(page: any) {
+  return page.locator("dd").filter({ hasText: "sample" }).first().evaluate((dd: HTMLElement) => {
+    const box = dd.getBoundingClientRect();
+    const walker = document.createTreeWalker(dd, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const extra = node.parentElement?.closest('[role="tooltip"], [aria-hidden="true"], .grid');
+        return extra && dd.contains(extra) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const positions: number[][] = [];
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (let index = 0; index < text.length; index++) {
+        if (/\s/.test(text[index])) continue;
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const rect = range.getBoundingClientRect();
+        positions.push([rect.left - box.left, rect.top - box.top]);
+      }
+    }
+    return positions;
+  });
+}
+
+test("highlighting key phrases keeps every character of the question where it was", async ({ page }) => {
+  const question = "Why do  we use the sample variance   instead?";
+  await open(
+    page,
+    fixture([header, `C,1,Day 1,2025-04-07,${question},NA,NA,NA,NA,2b,note,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`]),
+  );
+  const plain = await characterPositions(page);
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.locator("[data-contribution]").first()).toBeVisible();
+  const shaded = await characterPositions(page);
+  expect(plain).toHaveLength(question.replace(/\s/g, "").length);
+  const shifts = plain.flatMap(([left, top]: number[], index: number) => [Math.abs(left - shaded[index][0]), Math.abs(top - shaded[index][1])]);
+  expect(Math.max(...shifts)).toBeLessThan(0.5);
+});

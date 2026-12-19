@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { parseCsvText } from "./csv";
 import { normalizeRow } from "./SessionStorage";
 import type { CsvRow } from "./types";
-import { alignmentStatus, coderFields, CODING_FIELDS, FLAG_FIELD, IDENTITY_FIELDS, LABEL_FIELD, NOTES_FIELD } from "./utils";
+import { CODING_FIELDS, FLAG_FIELD, DEFAULT_SORT, IDENTITY_FIELDS, LABEL_FIELD, NOTES_FIELD, orderRows } from "./utils";
 
 function randomizeRows(rowsToRandomize: CsvRow[]) {
   const nextRows = [...rowsToRandomize];
@@ -57,33 +57,7 @@ export function useCsvImport(
         return normalized;
       });
 
-      let sortedRows = preparedRows;
-      if (isReview) {
-        const coderKeys = coderFields(preparedRows[0] || {});
-
-        const getAgreementScore = (row: CsvRow) => {
-          const codes = coderKeys
-            .map(k => (row[k] || "").trim())
-            .filter(c => c && c.toLowerCase() !== "na");
-          if (codes.length === 0) return 0;
-          const freq: Record<string, number> = {};
-          codes.forEach(c => {
-            freq[c] = (freq[c] || 0) + 1;
-          });
-          const maxFreq = Math.max(...Object.values(freq));
-          return maxFreq / codes.length;
-        };
-
-        sortedRows = [...preparedRows].sort((a, b) => {
-          if (isAlignment) {
-            const disagreement = (row: CsvRow) => alignmentStatus(row) === "Disagrees" ? 0 : 1;
-            return disagreement(a) - disagreement(b) || Number(a.__QuestionNumber) - Number(b.__QuestionNumber);
-          }
-          return getAgreementScore(a) - getAgreementScore(b) || Number(a.__QuestionNumber) - Number(b.__QuestionNumber);
-        });
-      } else {
-        sortedRows = randomizeRows(preparedRows);
-      }
+      const sortedRows = isReview ? orderRows(preparedRows, DEFAULT_SORT, isAlignment) : randomizeRows(preparedRows);
       onSuccess(fileName, nextFields, sortedRows);
       return true;
     } catch (parseError) {
