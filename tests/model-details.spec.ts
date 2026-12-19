@@ -19,7 +19,10 @@ function modelNote(top: string) {
     code: top,
     probabilities,
     code_set: [top, "2c"],
-    words: [["Why", 0.05], ["do", 0], ["we", -0.02], ["use", 0.31], ["the", 0], ["sample", 0.12], ["variance", 0.58], ["instead?", -0.08]],
+    versus: "2c",
+    words: ["Why", "do", "we", "use", "the", "sample", "variance", "instead?"],
+    phrases: [[3, 4, -0.2], [5, 7, 0.9]],
+    flip: [5, 7, "2c"],
   });
 }
 
@@ -57,9 +60,11 @@ test("coder notes show the model's code set, word contributions and every code's
   await expect(chart).toBeVisible();
   const labels = await chart.locator("text").allTextContents();
   expect(labels.filter((label) => /^\d[a-i]$/.test(label))).toEqual(codes);
-  await expect(page.locator("span[title*=\"toward 2g\"]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Word shading" }).click();
-  await expect(page.locator("span[title*=\"toward 2g\"]")).toHaveCount(8);
+  await expect(page.locator("span[data-contribution]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Explain" }).click();
+  await expect(page.locator("span[data-contribution]")).toHaveCount(2);
+  await expect(page.locator("span[data-contribution]").nth(1)).toHaveText(/^sample variance/);
+  await expect(page.getByText("the model would say")).toContainText("Without “sample variance” the model would say 2c.");
   await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
 });
 
@@ -69,13 +74,13 @@ test("no model chart without a model coding", async ({ page }) => {
   await page.getByText("Show detailed coder notes").click();
   await expect(page.getByText("note", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: /probability for every code/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Word shading" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Explain" })).toHaveCount(0);
 });
 
 function spreadNote(top: number) {
   const rest = (1 - top) / (codes.length - 1);
   const probabilities = Object.fromEntries(codes.map((code) => [code, code === "2a" ? top : rest]));
-  return JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [] });
+  return JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [], phrases: [], flip: null });
 }
 
 test("review can be sorted by how split the model is", async ({ page }) => {
@@ -84,10 +89,13 @@ test("review can be sorted by how split the model is", async ({ page }) => {
   await open(page, fixture([header, row(1, "Confident?", 0.95), row(2, "Torn?", 0.3), row(3, "Unsure?", 0.6)]));
   await page.getByRole("button", { name: "Review" }).click();
   const cards = page.locator("main button").filter({ hasText: /^Question \d/ });
-  await page.getByRole("button", { name: "Question #" }).click();
+  await page.getByLabel("Sort by").selectOption("question");
   await expect(cards.first()).toContainText("Confident?");
-  await page.getByRole("button", { name: "Model uncertainty" }).click();
+  await page.getByLabel("Sort by").selectOption("entropy");
   await expect(cards.nth(0)).toContainText("Torn?");
   await expect(cards.nth(1)).toContainText("Unsure?");
   await expect(cards.nth(2)).toContainText("Confident?");
+  await page.getByRole("button", { name: "Descending" }).click();
+  await expect(cards.nth(0)).toContainText("Confident?");
+  await expect(page.locator("main button").filter({ hasText: /Model 2a/ })).toHaveCount(0);
 });

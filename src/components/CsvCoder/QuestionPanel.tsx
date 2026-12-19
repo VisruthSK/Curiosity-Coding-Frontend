@@ -124,8 +124,8 @@ export function QuestionPanel({
         </div>
         <div className="flex flex-wrap gap-2 md:ml-auto md:flex-nowrap md:justify-end">
           {shading && (
-            <Button aria-pressed={shadeWords} onClick={() => setShadeWords(!shadeWords)} variant="secondarySmall">
-              Word shading
+            <Button aria-pressed={shadeWords} className={shadeWords ? "border-blue-600! bg-blue-50! text-blue-800! dark:border-blue-400! dark:bg-blue-950/40! dark:text-blue-200!" : ""} onClick={() => setShadeWords(!shadeWords)} variant="secondarySmall">
+              Explain
             </Button>
           )}
           <a

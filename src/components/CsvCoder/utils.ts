@@ -51,13 +51,27 @@ export type ModelNote = {
   code: string;
   probabilities: [string, number][];
   codeSet: string[];
-  words: [string, number][];
+  versus: string | null;
+  words: string[];
+  phrases: Phrase[];
+  flip: [number, number, string] | null;
 };
+
+export type Phrase = [number, number, number];
 
 export type ModelCoding = { coder: string; note: ModelNote };
 
-function isPair(value: unknown): value is [string, number] {
-  return Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && Number.isFinite(value[1]);
+function isPhrase(value: unknown, words: number): value is Phrase {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    Number.isInteger(value[0]) &&
+    Number.isInteger(value[1]) &&
+    0 <= value[0] &&
+    value[0] < value[1] &&
+    value[1] <= words &&
+    Number.isFinite(value[2])
+  );
 }
 
 export function parseModelNote(value: string | undefined): ModelNote | null {
@@ -74,11 +88,18 @@ export function parseModelNote(value: string | undefined): ModelNote | null {
     .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
     .sort(([a], [b]) => a.localeCompare(b));
   if (probabilities.length === 0) return null;
+  const words: string[] = Array.isArray(parsed.words) ? parsed.words.filter((w: unknown) => typeof w === "string") : [];
   return {
     code: parsed.code,
     probabilities,
     codeSet: Array.isArray(parsed.code_set) ? parsed.code_set.filter((c: unknown) => typeof c === "string") : [],
-    words: Array.isArray(parsed.words) ? parsed.words.filter(isPair) : [],
+    versus: typeof parsed.versus === "string" ? parsed.versus : null,
+    words,
+    phrases: Array.isArray(parsed.phrases) ? parsed.phrases.filter((p: unknown) => isPhrase(p, words.length)) : [],
+    flip:
+      Array.isArray(parsed.flip) && isPhrase([parsed.flip[0], parsed.flip[1], 0], words.length) && typeof parsed.flip[2] === "string"
+        ? parsed.flip
+        : null,
   };
 }
 
@@ -100,6 +121,7 @@ export function hasModelCodings(rows: CsvRow[]): boolean {
 }
 
 export function modelNoteSummary(note: ModelNote): string {
+  if (note.codeSet.length < 2) return "";
   const shown = new Set([note.code, ...note.codeSet]);
   return note.probabilities
     .filter(([code]) => shown.has(code))
@@ -125,18 +147,23 @@ export function modelEntropy(row: CsvRow): number | null {
   return coding.note.probabilities.reduce((sum, [, p]) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
 }
 
-export type RowOrder = "disagreement" | "question" | "entropy";
+export type RowOrder = "agreement" | "question" | "entropy";
+export type RowSort = { order: RowOrder; descending: boolean };
+export const DEFAULT_SORT: RowSort = { order: "agreement", descending: false };
+export const NATURAL_DIRECTION: Record<RowOrder, boolean> = { agreement: false, question: false, entropy: true };
 
-export function orderRows(rows: CsvRow[], order: RowOrder, isAlignment: boolean): CsvRow[] {
+export function orderRows(rows: CsvRow[], { order, descending }: RowSort, isAlignment: boolean): CsvRow[] {
   const number = (row: CsvRow) => Number(row.__QuestionNumber);
-  const share = (row: CsvRow) => {
-    const { votes, total } = coderAgreement(row);
-    return total === 0 ? 0 : votes / total;
-  };
   const key: Record<RowOrder, (row: CsvRow) => number> = {
-    question: () => 0,
-    disagreement: isAlignment ? (row) => (alignmentStatus(row) === "Disagrees" ? 0 : 1) : share,
-    entropy: (row) => -(modelEntropy(row) ?? -1),
+    question: number,
+    agreement: isAlignment
+      ? (row) => (alignmentStatus(row) === "Disagrees" ? 0 : 1)
+      : (row) => {
+          const { votes, total } = coderAgreement(row);
+          return total === 0 ? 0 : votes / total;
+        },
+    entropy: (row) => modelEntropy(row) ?? -1,
   };
-  return [...rows].sort((a, b) => key[order](a) - key[order](b) || number(a) - number(b));
+  const sign = descending ? -1 : 1;
+  return [...rows].sort((a, b) => sign * (key[order](a) - key[order](b)) || number(a) - number(b));
 }

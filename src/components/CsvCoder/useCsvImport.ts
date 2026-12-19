@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { parseCsvText } from "./csv";
 import { normalizeRow } from "./SessionStorage";
 import type { CsvRow } from "./types";
-import { CODING_FIELDS, FLAG_FIELD, IDENTITY_FIELDS, LABEL_FIELD, NOTES_FIELD, orderRows } from "./utils";
+import { CODING_FIELDS, FLAG_FIELD, DEFAULT_SORT, IDENTITY_FIELDS, LABEL_FIELD, NOTES_FIELD, orderRows } from "./utils";
 
 function randomizeRows(rowsToRandomize: CsvRow[]) {
   const nextRows = [...rowsToRandomize];
@@ -57,7 +57,7 @@ export function useCsvImport(
         return normalized;
       });
 
-      const sortedRows = isReview ? orderRows(preparedRows, "disagreement", isAlignment) : randomizeRows(preparedRows);
+      const sortedRows = isReview ? orderRows(preparedRows, DEFAULT_SORT, isAlignment) : randomizeRows(preparedRows);
       onSuccess(fileName, nextFields, sortedRows);
       return true;
     } catch (parseError) {

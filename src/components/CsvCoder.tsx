@@ -20,7 +20,8 @@ import {
   clearSavedSession,
   formatName,
 } from "./CsvCoder/SessionStorage";
-import type { RowOrder } from "./CsvCoder/utils";
+import { DEFAULT_SORT } from "./CsvCoder/utils";
+import type { RowSort } from "./CsvCoder/utils";
 import { hasModelCodings, isBlankOrNA, isTauriDesktop, parseLabelValue, LABEL_FIELD, NOTES_FIELD, FLAG_FIELD } from "./CsvCoder/utils";
 
 const APP_TITLE = "Curiosity Coding Interface";
@@ -49,7 +50,7 @@ export default function CsvCoder() {
   const [keybindSettingsClosing, setKeybindSettingsClosing] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isCsvDragActive, setIsCsvDragActive] = useState(false);
-  const [rowOrder, setRowOrder] = useState<RowOrder>("disagreement");
+  const [rowOrder, setRowOrder] = useState<RowSort>(DEFAULT_SORT);
   
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const questionSectionRef = useRef<HTMLElement | null>(null);
@@ -62,7 +63,7 @@ export default function CsvCoder() {
   // Wire up Csv import
   const { error: importError, setError: setImportError, loadCsvText } = useCsvImport(
     (fileName, fields, rows) => {
-      setRowOrder("disagreement");
+      setRowOrder(DEFAULT_SORT);
       dispatch({ type: "load_csv", fileName, fields, rows });
     }
   );
@@ -585,10 +586,10 @@ export default function CsvCoder() {
               isAlignmentFile={isAlignmentFile}
               rows={sessionState.rows}
               onOpenRow={openRow}
-              order={rowOrder}
-              onSort={(order) => {
-                setRowOrder(order);
-                dispatch({ type: "sort_rows", order, isAlignment: isAlignmentFile });
+              sort={rowOrder}
+              onSort={(sort) => {
+                setRowOrder(sort);
+                dispatch({ type: "sort_rows", sort, isAlignment: isAlignmentFile });
               }}
               fileHasModel={fileHasModel}
             />

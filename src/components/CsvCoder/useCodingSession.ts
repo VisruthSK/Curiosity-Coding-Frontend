@@ -2,7 +2,7 @@ import { useReducer } from "preact/hooks";
 import type { CsvRow } from "./types";
 import { codingOptions } from "../../data/codingOptions";
 import { orderRows, parseLabelValue } from "./utils";
-import type { RowOrder } from "./utils";
+import type { RowSort } from "./utils";
 
 export interface SessionState {
   fileName: string;
@@ -32,7 +32,7 @@ export type SessionAction =
   | { type: "toggle_overview" }
   | { type: "set_overview"; value: boolean }
   | { type: "set_exported"; timestamp: string }
-  | { type: "sort_rows"; order: RowOrder; isAlignment: boolean }
+  | { type: "sort_rows"; sort: RowSort; isAlignment: boolean }
   | { type: "clear" };
 
 export const initialSessionState: SessionState = {
@@ -58,7 +58,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     }
     case "sort_rows": {
       const current = state.rows[state.currentIndex];
-      const rows = orderRows(state.rows, action.order, action.isAlignment);
+      const rows = orderRows(state.rows, action.sort, action.isAlignment);
       return { ...state, rows, currentIndex: Math.max(0, rows.indexOf(current)) };
     }
     case "load_session": {

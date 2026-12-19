@@ -6,14 +6,19 @@ const note = JSON.stringify({
   code: "2a",
   probabilities: { "3a": 0.05, "2a": 0.8, "1a": 0.15 },
   code_set: ["1a", "2a"],
-  words: [["why", 0.4], ["now", -0.1]],
+  versus: "1a",
+  words: ["why", "now"],
+  phrases: [[0, 1, 0.4], [1, 2, -0.1], [1, 9, 1]],
+  flip: [0, 1, "1a"],
 });
 
 describe("model notes", () => {
   it("reads the model's distribution in lexicographic code order", () => {
     const parsed = parseModelNote(note);
     expect(parsed?.probabilities.map(([code]) => code)).toEqual(["1a", "2a", "3a"]);
-    expect(parsed?.words).toEqual([["why", 0.4], ["now", -0.1]]);
+    expect(parsed?.words).toEqual(["why", "now"]);
+    expect(parsed?.phrases).toEqual([[0, 1, 0.4], [1, 2, -0.1]]);
+    expect(parsed?.flip).toEqual([0, 1, "1a"]);
     expect(modelNoteSummary(parsed!)).toBe("2a 80%, 1a 15%");
   });
 
@@ -32,7 +37,7 @@ describe("model notes", () => {
 });
 
 function modelRow(number: number, probabilities: Record<string, number>, coders: Record<string, string>) {
-  const note = JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [] });
+  const note = JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [], phrases: [], flip: null });
   return { __QuestionNumber: String(number), Question: `q${number}`, ...coders, Model: "2a", ModelNotes: note };
 }
 
@@ -48,9 +53,12 @@ describe("review order", () => {
 
   it("orders by disagreement, question number or how split the model is", () => {
     const rows = [sure, split, middling];
-    expect(orderRows(rows, "question", false).map((row) => row.Question)).toEqual(["q1", "q2", "q3"]);
-    expect(orderRows(rows, "disagreement", false).map((row) => row.Question)).toEqual(["q2", "q3", "q1"]);
-    expect(orderRows(rows, "entropy", false).map((row) => row.Question)).toEqual(["q2", "q3", "q1"]);
+    const order = (sort: Parameters<typeof orderRows>[1]) => orderRows(rows, sort, false).map((row) => row.Question);
+    expect(order({ order: "question", descending: false })).toEqual(["q1", "q2", "q3"]);
+    expect(order({ order: "question", descending: true })).toEqual(["q3", "q2", "q1"]);
+    expect(order({ order: "agreement", descending: false })).toEqual(["q2", "q3", "q1"]);
+    expect(order({ order: "entropy", descending: true })).toEqual(["q2", "q3", "q1"]);
+    expect(order({ order: "entropy", descending: false })).toEqual(["q1", "q3", "q2"]);
     expect(modelEntropy(split)).toBeCloseTo(1);
   });
 });
