@@ -75,9 +75,9 @@ export function ShadedWords({ note }: { note: ModelNote }) {
         ) : (
           <span key={index}>
             <span
-              className="group relative cursor-default rounded px-0.5 transition-shadow hover:ring-2 hover:ring-neutral-400/60"
+              className="group relative cursor-default rounded-sm [box-decoration-break:clone] hover:outline-2 hover:outline-neutral-400/60"
               data-contribution={value}
-              style={{ backgroundColor: shade(value, largest) }}
+              style={{ backgroundColor: shade(value, largest), boxShadow: `0 0 0 2px ${shade(value, largest)}` }}
             >
               {text}
               <span
