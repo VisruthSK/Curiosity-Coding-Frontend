@@ -1,6 +1,11 @@
 import * as Plot from "@observablehq/plot";
 import { useEffect, useRef } from "preact/hooks";
+import { codingOptions } from "../../data/codingOptions";
 import type { ModelCoding, ModelNote } from "./utils";
+
+function codeLabel(code: string) {
+  return codingOptions.find((option) => option.code === code)?.label ?? "";
+}
 
 function Histogram({ note }: { note: ModelNote }) {
   const container = useRef<HTMLDivElement>(null);
@@ -62,7 +67,6 @@ export function ShadedWords({ note }: { note: ModelNote }) {
     cursor = end;
   }
   if (cursor < note.words.length) pieces.push({ text: note.words.slice(cursor).join(" "), value: null });
-  const flip = note.flip;
   return (
     <>
       {pieces.map(({ text, value }, index) =>
@@ -87,19 +91,21 @@ export function ShadedWords({ note }: { note: ModelNote }) {
           </span>
         ),
       )}
-      <span className="mt-3 block text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-        {flip
-          ? <>Without “{note.words.slice(flip[0], flip[1]).join(" ")}” the model would say <strong className="font-semibold text-neutral-900 dark:text-neutral-100">{flip[2]}</strong>.</>
-          : <>No phrase of up to three words changes {note.code} on its own.</>}
-      </span>
       {note.phrases.length > 0 && (
-        <span aria-hidden="true" className="mt-2 flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-          <span>toward {note.versus ?? "other codes"}</span>
-          <span
-            className="h-2 w-32 rounded-full"
-            style={{ background: `linear-gradient(to right in oklch, ${shade(-1, 1)}, transparent, ${shade(1, 1)})` }}
-          />
-          <span>toward {note.code}</span>
+        <span aria-hidden="true" className="mt-3 grid gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+          {[
+            [note.code, shade(1, 1)],
+            [note.versus, shade(-1, 1)],
+          ].map(([code, color]) =>
+            code ? (
+              <span className="flex items-center gap-2" key={code}>
+                <span className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: color ?? undefined }} />
+                <span>
+                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">{code}</span> {codeLabel(code)}
+                </span>
+              </span>
+            ) : null,
+          )}
         </span>
       )}
     </>

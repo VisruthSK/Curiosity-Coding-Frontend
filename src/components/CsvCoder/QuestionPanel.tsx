@@ -123,11 +123,6 @@ export function QuestionPanel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2 md:ml-auto md:flex-nowrap md:justify-end">
-          {shading && (
-            <Button aria-pressed={shadeWords} className={shadeWords ? "border-blue-600! bg-blue-50! text-blue-800! dark:border-blue-400! dark:bg-blue-950/40! dark:text-blue-200!" : ""} onClick={() => setShadeWords(!shadeWords)} variant="secondarySmall">
-              Explain
-            </Button>
-          )}
           <a
             className={styles.smallSecondaryButton}
             href={RUBRIC_URL}
@@ -169,7 +164,7 @@ export function QuestionPanel({
           <div
             className={
               field === "Question"
-                ? "rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:col-span-3 sm:p-5 xl:p-6"
+                ? "relative rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:col-span-3 sm:p-5 xl:p-6"
                 : field.toLowerCase() === "student coding" ? "grid gap-1 sm:col-span-3" : "grid gap-1"
             }
             key={field}
@@ -177,6 +172,23 @@ export function QuestionPanel({
             <dt className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">
               {field === "TotalVotes" ? "Total Votes" : field}
             </dt>
+            {field === "Question" && shading && (
+              <button
+                aria-checked={shadeWords}
+                aria-label="Highlight the model's key phrases"
+                className={`absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md border transition ${
+                  shadeWords
+                    ? "border-blue-600 bg-blue-600 text-white dark:border-blue-400 dark:bg-blue-500"
+                    : "border-stone-300 bg-white text-neutral-500 hover:border-stone-400 hover:text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                }`}
+                onClick={() => setShadeWords(!shadeWords)}
+                role="switch"
+                title="Highlight the model's key phrases"
+                type="button"
+              >
+                <Icon name="lightbulb" size={16} />
+              </button>
+            )}
             <dd
               className={
                 field === "Question"

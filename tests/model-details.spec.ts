@@ -61,10 +61,9 @@ test("coder notes show the model's code set, word contributions and every code's
   const labels = await chart.locator("text").allTextContents();
   expect(labels.filter((label) => /^\d[a-i]$/.test(label))).toEqual(codes);
   await expect(page.locator("span[data-contribution]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Explain" }).click();
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
   await expect(page.locator("span[data-contribution]")).toHaveCount(2);
   await expect(page.locator("span[data-contribution]").nth(1)).toHaveText(/^sample variance/);
-  await expect(page.getByText("the model would say")).toContainText("Without “sample variance” the model would say 2c.");
   await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
 });
 
@@ -74,7 +73,7 @@ test("no model chart without a model coding", async ({ page }) => {
   await page.getByText("Show detailed coder notes").click();
   await expect(page.getByText("note", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: /probability for every code/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Explain" })).toHaveCount(0);
+  await expect(page.getByRole("switch")).toHaveCount(0);
 });
 
 function spreadNote(top: number) {
