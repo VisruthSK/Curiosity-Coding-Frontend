@@ -56,24 +56,31 @@ function shade(value: number, largest: number) {
   return `color-mix(in oklch, ${value >= 0 ? TOWARD : AWAY} ${share}%, transparent)`;
 }
 
-export function ShadedWords({ note }: { note: ModelNote }) {
+function wordBounds(text: string): [number, number][] {
+  return [...text.matchAll(/\S+/g)].map((match) => [match.index, match.index + match[0].length]);
+}
+
+export function ShadedWords({ note, question }: { note: ModelNote; question: string }) {
   const largest = Math.max(...note.phrases.map(([, , value]) => Math.abs(value)), 1e-9);
   const rival = note.versus ?? "other codes";
+  const matches = wordBounds(question).length === note.words.length;
+  const text = matches ? question : note.words.join(" ");
+  const bounds = wordBounds(text);
   const pieces: { text: string; value: number | null }[] = [];
   let cursor = 0;
   for (const [start, end, value] of note.phrases) {
-    if (start > cursor) pieces.push({ text: note.words.slice(cursor, start).join(" "), value: null });
-    pieces.push({ text: note.words.slice(start, end).join(" "), value });
-    cursor = end;
+    const from = bounds[start][0];
+    if (from > cursor) pieces.push({ text: text.slice(cursor, from), value: null });
+    pieces.push({ text: text.slice(from, bounds[end - 1][1]), value });
+    cursor = bounds[end - 1][1];
   }
-  if (cursor < note.words.length) pieces.push({ text: note.words.slice(cursor).join(" "), value: null });
+  if (cursor < text.length) pieces.push({ text: text.slice(cursor), value: null });
   return (
     <>
       {pieces.map(({ text, value }, index) =>
         value === null ? (
-          <span key={index}>{text} </span>
+          <span key={index}>{text}</span>
         ) : (
-          <span key={index}>
             <span
               className="group relative cursor-default rounded-sm [box-decoration-break:clone] hover:outline-2 hover:outline-neutral-400/60"
               data-contribution={value}
@@ -87,8 +94,7 @@ export function ShadedWords({ note }: { note: ModelNote }) {
                 <span className="tabular-nums">{value >= 0 ? "+" : "−"}{Math.abs(value).toFixed(2)}</span>{" "}
                 favours {value >= 0 ? `${note.code} over ${rival}` : `${rival} over ${note.code}`}
               </span>
-            </span>{" "}
-          </span>
+            </span>
         ),
       )}
       {note.phrases.length > 0 && (
@@ -171,7 +177,7 @@ export function Explanation({
 }) {
   return (
     <>
-      {note.phrases.length > 0 ? <ShadedWords note={note} /> : question}
+      {note.phrases.length > 0 ? <ShadedWords note={note} question={question} /> : question}
       {(note.sameDay.length > 0 || note.coded.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
           <SimilarList items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />

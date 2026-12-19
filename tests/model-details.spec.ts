@@ -119,3 +119,43 @@ test("the explanation lists similar questions and opens a similar one from the s
   await expect(page.locator("dd").filter({ hasText: "Why divide by n minus one?" }).first()).toBeVisible();
   await expect(page.getByText("sample variance instead?")).toHaveCount(0);
 });
+
+async function characterPositions(page: any) {
+  return page.locator("dd").filter({ hasText: "sample" }).first().evaluate((dd: HTMLElement) => {
+    const box = dd.getBoundingClientRect();
+    const walker = document.createTreeWalker(dd, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const extra = node.parentElement?.closest('[role="tooltip"], [aria-hidden="true"], .grid');
+        return extra && dd.contains(extra) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const positions: number[][] = [];
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (let index = 0; index < text.length; index++) {
+        if (/\s/.test(text[index])) continue;
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const rect = range.getBoundingClientRect();
+        positions.push([rect.left - box.left, rect.top - box.top]);
+      }
+    }
+    return positions;
+  });
+}
+
+test("highlighting key phrases keeps every character of the question where it was", async ({ page }) => {
+  const question = "Why do  we use the sample variance   instead?";
+  await open(
+    page,
+    fixture([header, `C,1,Day 1,2025-04-07,${question},NA,NA,NA,NA,2b,note,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`]),
+  );
+  const plain = await characterPositions(page);
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.locator("[data-contribution]").first()).toBeVisible();
+  const shaded = await characterPositions(page);
+  expect(plain).toHaveLength(question.replace(/\s/g, "").length);
+  const shifts = plain.flatMap(([left, top]: number[], index: number) => [Math.abs(left - shaded[index][0]), Math.abs(top - shaded[index][1])]);
+  expect(Math.max(...shifts)).toBeLessThan(0.5);
+});
