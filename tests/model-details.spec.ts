@@ -1,0 +1,68 @@
+import { expect, test } from "@playwright/test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test.use({ serviceWorkers: "block" });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto("/");
+});
+
+const codes = ["1a", "1b", "1c", "1d", "1e", "1f", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "2i", "3a", "3b", "3c"];
+
+function modelNote(top: string) {
+  const probabilities = Object.fromEntries(codes.map((code) => [code, code === top ? 0.62 : code === "2c" ? 0.2 : 0.18 / 16]));
+  return JSON.stringify({
+    schema: "curiosity-model/1",
+    code: top,
+    probabilities,
+    code_set: [top, "2c"],
+    words: [["Why", 0.05], ["do", 0], ["we", -0.02], ["use", 0.31], ["the", 0], ["sample", 0.12], ["variance", 0.58], ["instead?", -0.08]],
+  });
+}
+
+function csvCell(value: string) {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function fixture(rows: string[]) {
+  const directory = mkdtempSync(join(tmpdir(), "curiosity-coding-"));
+  const path = join(directory, "compare.csv");
+  writeFileSync(path, rows.join("\n"), "utf8");
+  return path;
+}
+
+async function open(page: any, path: string) {
+  await page.getByLabel("First name").fill("Test");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Select CSV file").setInputFiles(path);
+}
+
+const header = "Class,id,Day,Date,Question,Student Coding,Reference,ReferenceNotes,ReferenceFlag,Amy,AmyNotes,AmyFlag,Model,ModelNotes,ModelFlag,Label,Notes,Flag";
+
+test("model details show word contributions and every code's probability in code order", async ({ page }) => {
+  const path = fixture([
+    header,
+    `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,close call,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`,
+  ]);
+  await open(page, path);
+  const toggle = page.getByRole("button", { name: "Model details" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("schema")).toHaveCount(0);
+  await toggle.click();
+  const chart = page.getByRole("img", { name: /probability for every code/ });
+  await expect(chart).toBeVisible();
+  const labels = await chart.locator("text").allTextContents();
+  expect(labels.filter((label) => /^\d[a-i]$/.test(label))).toEqual(codes);
+  await expect(page.getByText("Pushes toward 2g")).toBeVisible();
+  await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
+});
+
+test("the switch is absent when no model coded the file", async ({ page }) => {
+  const path = fixture([header.replace(",Model,ModelNotes,ModelFlag", ""), "C,1,Day 1,2025-04-07,Why?,NA,NA,NA,NA,2b,note,NA,NA,NA,NA"]);
+  await open(page, path);
+  await expect(page.getByText("Why?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Model details" })).toHaveCount(0);
+});

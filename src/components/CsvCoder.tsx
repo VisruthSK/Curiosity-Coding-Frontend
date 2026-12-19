@@ -20,7 +20,7 @@ import {
   clearSavedSession,
   formatName,
 } from "./CsvCoder/SessionStorage";
-import { isBlankOrNA, isTauriDesktop, parseLabelValue, LABEL_FIELD, NOTES_FIELD, FLAG_FIELD } from "./CsvCoder/utils";
+import { hasModelCodings, isBlankOrNA, isTauriDesktop, parseLabelValue, LABEL_FIELD, NOTES_FIELD, FLAG_FIELD } from "./CsvCoder/utils";
 
 const APP_TITLE = "Curiosity Coding Interface";
 
@@ -158,6 +158,7 @@ export default function CsvCoder() {
   const isDesktop = hydrated && isTauriDesktop();
   const isAlignmentFile = /alignment/i.test(sessionState.fileName);
   const isCompareFile = /compare|alignment/i.test(sessionState.fileName);
+  const fileHasModel = useMemo(() => isCompareFile && hasModelCodings(sessionState.rows), [isCompareFile, sessionState.rows]);
 
   const confirmName = useCallback((event: Event) => {
     event.preventDefault();
@@ -594,6 +595,7 @@ export default function CsvCoder() {
                 onToggleFlag={() => dispatch({ type: "toggle_flag" })}
                 questionSectionRef={questionSectionRef}
                 questionNumber={Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1}
+                fileHasModel={fileHasModel}
               />
               <CodingPanel
                 currentRow={currentRow}
