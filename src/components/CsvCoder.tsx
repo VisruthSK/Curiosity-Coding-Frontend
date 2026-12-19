@@ -604,7 +604,6 @@ export default function CsvCoder() {
                 onToggleFlag={() => dispatch({ type: "toggle_flag" })}
                 questionSectionRef={questionSectionRef}
                 questionNumber={Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1}
-                fileHasModel={fileHasModel}
               />
               <CodingPanel
                 currentRow={currentRow}

@@ -100,8 +100,12 @@ export function hasModelCodings(rows: CsvRow[]): boolean {
 }
 
 export function modelNoteSummary(note: ModelNote): string {
-  const probability = note.probabilities.find(([code]) => code === note.code)?.[1] ?? 0;
-  return `${note.code} ${Math.round(probability * 100)}%`;
+  const shown = new Set([note.code, ...note.codeSet]);
+  return note.probabilities
+    .filter(([code]) => shown.has(code))
+    .sort(([, a], [, b]) => b - a)
+    .map(([code, probability]) => `${code} ${Math.round(probability * 100)}%`)
+    .join(", ");
 }
 
 export function coderAgreement(row: CsvRow): { votes: number; total: number } {

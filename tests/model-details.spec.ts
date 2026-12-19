@@ -42,29 +42,29 @@ async function open(page: any, path: string) {
 
 const header = "Class,id,Day,Date,Question,Student Coding,Reference,ReferenceNotes,ReferenceFlag,Amy,AmyNotes,AmyFlag,Model,ModelNotes,ModelFlag,Label,Notes,Flag";
 
-test("model details show word contributions and every code's probability in code order", async ({ page }) => {
+test("coder notes show the model's code set, word contributions and every code's probability in code order", async ({ page }) => {
   const path = fixture([
     header,
     `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,close call,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`,
   ]);
   await open(page, path);
-  const toggle = page.getByRole("button", { name: "Model details" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("schema")).toHaveCount(0);
-  await toggle.click();
+  await page.getByText("Show detailed coder notes").click();
+  await expect(page.getByText("2g 62%, 2c 20%")).toBeVisible();
   const chart = page.getByRole("img", { name: /probability for every code/ });
   await expect(chart).toBeVisible();
   const labels = await chart.locator("text").allTextContents();
   expect(labels.filter((label) => /^\d[a-i]$/.test(label))).toEqual(codes);
-  await expect(page.getByText("Pushes toward 2g")).toBeVisible();
+  await expect(page.locator("span[title*=\"toward 2g\"]")).toHaveCount(8);
   await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
 });
 
-test("the switch is absent when no model coded the file", async ({ page }) => {
+test("no model chart without a model coding", async ({ page }) => {
   const path = fixture([header.replace(",Model,ModelNotes,ModelFlag", ""), "C,1,Day 1,2025-04-07,Why?,NA,NA,NA,NA,2b,note,NA,NA,NA,NA"]);
   await open(page, path);
-  await expect(page.getByText("Why?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Model details" })).toHaveCount(0);
+  await page.getByText("Show detailed coder notes").click();
+  await expect(page.getByText("note", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: /probability for every code/ })).toHaveCount(0);
 });
 
 function spreadNote(top: number) {

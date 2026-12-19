@@ -14,7 +14,7 @@ describe("model notes", () => {
     const parsed = parseModelNote(note);
     expect(parsed?.probabilities.map(([code]) => code)).toEqual(["1a", "2a", "3a"]);
     expect(parsed?.words).toEqual([["why", 0.4], ["now", -0.1]]);
-    expect(modelNoteSummary(parsed!)).toBe("2a 80%");
+    expect(modelNoteSummary(parsed!)).toBe("2a 80%, 1a 15%");
   });
 
   it("leaves ordinary notes alone", () => {

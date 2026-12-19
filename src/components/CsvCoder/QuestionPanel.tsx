@@ -1,24 +1,7 @@
-import { useEffect, useState } from "preact/hooks";
 import { ModelDetails } from "./ModelDetails";
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
 import { coderFields, isBlankOrNA, isTauriDesktop, modelCodings, modelNoteSummary, parseModelNote } from "./utils";
-
-const MODEL_DETAILS_STORAGE_KEY = "curiosity-coding-tool:model-details";
-
-function useModelDetailsSwitch() {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    setEnabled(window.localStorage.getItem(MODEL_DETAILS_STORAGE_KEY) === "on");
-  }, []);
-  const toggle = () => {
-    setEnabled((current) => {
-      window.localStorage.setItem(MODEL_DETAILS_STORAGE_KEY, current ? "off" : "on");
-      return !current;
-    });
-  };
-  return [enabled, toggle] as const;
-}
 
 const RUBRIC_URL =
   "https://www.dropbox.com/scl/fi/hk484lt52g8u4j87q8wcg/RubricApril2026.xlsx";
@@ -64,7 +47,6 @@ type QuestionPanelProps = {
   onToggleFlag: () => void;
   questionSectionRef: any;
   questionNumber: number;
-  fileHasModel: boolean;
 };
 
 export function QuestionPanel({
@@ -77,10 +59,8 @@ export function QuestionPanel({
   onToggleFlag,
   questionSectionRef,
   questionNumber,
-  fileHasModel,
 }: QuestionPanelProps) {
-  const [showModelDetails, toggleModelDetails] = useModelDetailsSwitch();
-  const models = fileHasModel ? modelCodings(currentRow) : [];
+  const models = modelCodings(currentRow);
   const keys = Object.keys(currentRow || {});
   const coderKeys = isCompareFile && currentRow
     ? coderFields(currentRow).filter(key => !isBlankOrNA(currentRow[key]))
@@ -138,19 +118,6 @@ export function QuestionPanel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2 md:ml-auto md:flex-nowrap md:justify-end">
-          {fileHasModel && (
-            <Button
-              aria-pressed={showModelDetails}
-              className={showModelDetails ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-200" : ""}
-              disabled={models.length === 0}
-              onClick={toggleModelDetails}
-              title={models.length === 0 ? "No model coding for this question" : "Show word contributions and the probability of every code"}
-              variant="secondarySmall"
-            >
-              <Icon name={showModelDetails ? "checkCircle" : "circle"} size={15} />
-              Model details
-            </Button>
-          )}
           <a
             className={styles.smallSecondaryButton}
             href={RUBRIC_URL}
@@ -252,8 +219,6 @@ export function QuestionPanel({
           </div>
         ))}
 
-        {showModelDetails && models.length > 0 && <ModelDetails codings={models} />}
-
         {Object.keys(codeToCoders).length > 0 && (
           <div className="grid gap-1 border-b border-stone-100 pb-3 dark:border-neutral-800 last:border-b-0 sm:col-span-3">
             <dt className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Codings</dt>
@@ -302,6 +267,7 @@ export function QuestionPanel({
                   );
                 })}
               </div>
+              {models.length > 0 && <ModelDetails codings={models} />}
             </details>
           </div>
         )}
