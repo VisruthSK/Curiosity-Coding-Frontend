@@ -66,3 +66,23 @@ test("the switch is absent when no model coded the file", async ({ page }) => {
   await expect(page.getByText("Why?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Model details" })).toHaveCount(0);
 });
+
+function spreadNote(top: number) {
+  const rest = (1 - top) / (codes.length - 1);
+  const probabilities = Object.fromEntries(codes.map((code) => [code, code === "2a" ? top : rest]));
+  return JSON.stringify({ schema: "curiosity-model/1", code: "2a", probabilities, code_set: ["2a"], words: [] });
+}
+
+test("review can be sorted by how split the model is", async ({ page }) => {
+  const row = (id: number, question: string, top: number) =>
+    `C,${id},Day 1,2025-04-07,${question},NA,NA,NA,NA,2a,NA,NA,2a,${csvCell(spreadNote(top))},NA,NA,NA,NA`;
+  await open(page, fixture([header, row(1, "Confident?", 0.95), row(2, "Torn?", 0.3), row(3, "Unsure?", 0.6)]));
+  await page.getByRole("button", { name: "Review" }).click();
+  const cards = page.locator("main button").filter({ hasText: /^Question \d/ });
+  await page.getByRole("button", { name: "Question #" }).click();
+  await expect(cards.first()).toContainText("Confident?");
+  await page.getByRole("button", { name: "Model uncertainty" }).click();
+  await expect(cards.nth(0)).toContainText("Torn?");
+  await expect(cards.nth(1)).toContainText("Unsure?");
+  await expect(cards.nth(2)).toContainText("Confident?");
+});

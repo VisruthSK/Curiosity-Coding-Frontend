@@ -103,3 +103,36 @@ export function modelNoteSummary(note: ModelNote): string {
   const probability = note.probabilities.find(([code]) => code === note.code)?.[1] ?? 0;
   return `${note.code} ${Math.round(probability * 100)}%`;
 }
+
+export function coderAgreement(row: CsvRow): { votes: number; total: number } {
+  const counts = new Map<string, number>();
+  for (const key of coderFields(row)) {
+    if (isBlankOrNA(row[key])) continue;
+    const code = row[key].trim();
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  return { votes: Math.max(0, ...counts.values()), total };
+}
+
+export function modelEntropy(row: CsvRow): number | null {
+  const [coding] = modelCodings(row);
+  if (!coding) return null;
+  return coding.note.probabilities.reduce((sum, [, p]) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
+}
+
+export type RowOrder = "disagreement" | "question" | "entropy";
+
+export function orderRows(rows: CsvRow[], order: RowOrder, isAlignment: boolean): CsvRow[] {
+  const number = (row: CsvRow) => Number(row.__QuestionNumber);
+  const share = (row: CsvRow) => {
+    const { votes, total } = coderAgreement(row);
+    return total === 0 ? 0 : votes / total;
+  };
+  const key: Record<RowOrder, (row: CsvRow) => number> = {
+    question: () => 0,
+    disagreement: isAlignment ? (row) => (alignmentStatus(row) === "Disagrees" ? 0 : 1) : share,
+    entropy: (row) => -(modelEntropy(row) ?? -1),
+  };
+  return [...rows].sort((a, b) => key[order](a) - key[order](b) || number(a) - number(b));
+}

@@ -1,30 +1,18 @@
 import { useState } from "preact/hooks";
 import { Icon, StatusPill, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { alignmentStatus, coderFields, isBlankOrNA, LABEL_FIELD, NOTES_FIELD } from "./utils";
+import { alignmentStatus, coderAgreement, coderFields, isBlankOrNA, LABEL_FIELD, modelCodings, modelNoteSummary, NOTES_FIELD } from "./utils";
+import type { RowOrder } from "./utils";
 
 type OverviewPanelProps = {
   isCompareFile: boolean;
   isAlignmentFile: boolean;
   rows: CsvRow[];
   onOpenRow: (index: number) => void;
+  order: RowOrder;
+  onSort: (order: RowOrder) => void;
+  fileHasModel: boolean;
 };
-
-function agreement(row: CsvRow) {
-  const coderKeys = coderFields(row);
-  const votes = parseInt(String(row.Votes).trim(), 10);
-  const total = parseInt(String(row.TotalVotes).trim(), 10);
-  if (!isNaN(votes) && !isNaN(total) && total > 0) {
-    return { votes, total };
-  }
-  const counts = new Map<string, number>();
-  for (const key of coderKeys) {
-    if (isBlankOrNA(row[key])) continue;
-    const code = row[key].trim();
-    counts.set(code, (counts.get(code) ?? 0) + 1);
-  }
-  return { votes: Math.max(0, ...counts.values()), total: coderKeys.length };
-}
 
 function hasFlag(row: CsvRow) {
   return Object.keys(row).some(key =>
@@ -35,7 +23,7 @@ function CompareStatus({ row, hasCoding }: { row: CsvRow; hasCoding: boolean }) 
   const coderKeys = coderFields(row);
   if (!coderKeys.length) return null;
 
-  const { votes, total } = agreement(row);
+  const { votes, total } = coderAgreement(row);
   const flaggedCount = coderKeys.filter(key => {
     const flagKey = Object.keys(row).find(k => k.toLowerCase() === `${key.toLowerCase()}flag`);
     return flagKey && String(row[flagKey] || "").trim().toUpperCase() === "TRUE";
@@ -60,7 +48,7 @@ function CompareStatus({ row, hasCoding }: { row: CsvRow; hasCoding: boolean }) 
   );
 }
 
-export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow }: OverviewPanelProps) {
+export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow, order, onSort, fileHasModel }: OverviewPanelProps) {
   const [filter, setFilter] = useState<"all" | "uncoded" | "flagged" | "disagreement">("all");
   const filters = [["all", "All"], ["uncoded", "Uncoded"], ["flagged", "Flagged"], ["disagreement", "Disagreement"]] as const;
   const filteredRows = rows.map((row, index) => ({ row, index })).filter(({ row }) => {
@@ -69,7 +57,7 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
     if (filter === "disagreement") {
       if (isAlignmentFile) return alignmentStatus(row) === "Disagrees";
       if (!isCompareFile) return false;
-      const { votes, total } = agreement(row);
+      const { votes, total } = coderAgreement(row);
       return total > 0 && votes <= total / 2;
     }
     return true;
@@ -88,6 +76,17 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
           </button>
         ))}
       </div>
+
+      {isCompareFile && (
+        <div aria-label="Sort questions" className="mb-4 flex flex-wrap items-center gap-2" role="group">
+          <span className="text-xs font-semibold uppercase text-neutral-500">Sort</span>
+          {([["disagreement", "Least agreement"], ["question", "Question #"], ...(fileHasModel ? [["entropy", "Model uncertainty"]] : [])] as [RowOrder, string][]).map(([value, label]) => (
+            <button aria-pressed={order === value} className={`${styles.smallSecondaryButton} ${order === value ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/30 dark:text-blue-200" : ""}`} onClick={() => onSort(value)} type="button" key={value}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {filteredRows.length === 0 && <p className="text-sm text-neutral-500 dark:text-neutral-400">No questions match this filter.</p>}
 
@@ -127,6 +126,11 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
                     {alignmentStatus(row)}
                   </span>
                 ) : isCompareFile && <CompareStatus row={row} hasCoding={hasCoding} />}
+                {fileHasModel && modelCodings(row)[0] && (
+                  <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                    Model {modelNoteSummary(modelCodings(row)[0].note)}
+                  </span>
+                )}
               </span>
             </button>
           );
