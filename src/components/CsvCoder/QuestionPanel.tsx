@@ -1,4 +1,5 @@
-import { ModelDetails } from "./ModelDetails";
+import { useState } from "preact/hooks";
+import { ModelDetails, ShadedWords } from "./ModelDetails";
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
 import { coderFields, isBlankOrNA, isTauriDesktop, modelCodings, modelNoteSummary, parseModelNote } from "./utils";
@@ -61,9 +62,13 @@ export function QuestionPanel({
   questionNumber,
 }: QuestionPanelProps) {
   const models = modelCodings(currentRow);
+  const [shadeWords, setShadeWords] = useState(false);
+  const shading = models.find(({ note }) => note.words.length > 0)?.note;
   const keys = Object.keys(currentRow || {});
   const coderKeys = isCompareFile && currentRow
-    ? coderFields(currentRow).filter(key => !isBlankOrNA(currentRow[key]))
+    ? coderFields(currentRow)
+        .filter(key => !isBlankOrNA(currentRow[key]))
+        .sort((a, b) => Number(a === "Model") - Number(b === "Model") || a.localeCompare(b))
     : [];
 
   const coderRelatedKeysSet = new Set<string>();
@@ -118,6 +123,11 @@ export function QuestionPanel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2 md:ml-auto md:flex-nowrap md:justify-end">
+          {shading && (
+            <Button aria-pressed={shadeWords} onClick={() => setShadeWords(!shadeWords)} variant="secondarySmall">
+              Word shading
+            </Button>
+          )}
           <a
             className={styles.smallSecondaryButton}
             href={RUBRIC_URL}
@@ -175,6 +185,7 @@ export function QuestionPanel({
               }
             >
               {(() => {
+                if (field === "Question" && shadeWords && shading) return <ShadedWords note={shading} />;
                 const fLower = field.toLowerCase();
                 if (fLower === "vote") {
                   let hasMajority = false;

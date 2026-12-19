@@ -42,10 +42,10 @@ function Histogram({ note }: { note: ModelNote }) {
   );
 }
 
-function WordContributions({ note }: { note: ModelNote }) {
+export function ShadedWords({ note }: { note: ModelNote }) {
   const largest = Math.max(...note.words.map(([, value]) => Math.abs(value)), 1e-9);
   return (
-    <p className="text-base leading-8">
+    <>
       {note.words.map(([word, value], index) => {
         const strength = Math.min(Math.abs(value) / largest, 1);
         const color = value >= 0 ? `rgba(37, 99, 235, ${0.6 * strength})` : `rgba(234, 88, 12, ${0.6 * strength})`;
@@ -57,14 +57,13 @@ function WordContributions({ note }: { note: ModelNote }) {
           </span>
         );
       })}
-    </p>
+    </>
   );
 }
 
 export function ModelDetails({ codings }: { codings: ModelCoding[] }) {
   return codings.map(({ coder, note }) => (
     <div className="mt-3 grid gap-2 border-t border-stone-100 pt-3 dark:border-neutral-800" key={coder}>
-      {note.words.length > 0 && <WordContributions note={note} />}
       <Histogram note={note} />
     </div>
   ));
