@@ -23,6 +23,8 @@ function modelNote(top: string) {
     words: ["Why", "do", "we", "use", "the", "sample", "variance", "instead?"],
     phrases: [[3, 4, -0.2], [5, 7, 0.9]],
     flip: [5, 7, "2c"],
+    same_day: [["Why divide by n minus one?", "2c", "model", 0.91]],
+    coded: [["What is the standard error of a mean?", "2a", "Other course", 0.88]],
   });
 }
 
@@ -97,4 +99,23 @@ test("review can be sorted by how split the model is", async ({ page }) => {
   await page.getByRole("button", { name: "Descending" }).click();
   await expect(cards.nth(0)).toContainText("Confident?");
   await expect(page.locator("main button").filter({ hasText: /Model 2a/ })).toHaveCount(0);
+});
+
+test("the explanation lists similar questions and opens a similar one from the same day", async ({ page }) => {
+  await open(
+    page,
+    fixture([
+      header,
+      `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,note,NA,2g,${csvCell(modelNote("2g"))},NA,NA,NA,NA`,
+      "C,2,Day 1,2025-04-07,Why divide by n minus one?,NA,NA,NA,NA,2c,note,NA,NA,NA,NA,NA,NA,NA",
+    ]),
+  );
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.locator("main button").filter({ hasText: "sample variance instead?" }).click();
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.getByText("Similar today")).toBeVisible();
+  await expect(page.getByText("What is the standard error of a mean?")).toBeVisible();
+  await page.getByRole("button", { name: /Why divide by n minus one\?/ }).click();
+  await expect(page.locator("dd").filter({ hasText: "Why divide by n minus one?" }).first()).toBeVisible();
+  await expect(page.getByText("sample variance instead?")).toHaveCount(0);
 });

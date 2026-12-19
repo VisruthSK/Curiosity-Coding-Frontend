@@ -55,7 +55,22 @@ export type ModelNote = {
   words: string[];
   phrases: Phrase[];
   flip: [number, number, string] | null;
+  sameDay: SimilarQuestion[];
+  coded: SimilarQuestion[];
 };
+
+export type SimilarQuestion = { text: string; code: string; detail: string };
+
+function similarQuestions(value: unknown): SimilarQuestion[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is [string, string, string, ...unknown[]] => Array.isArray(item) && item.slice(0, 3).every((part) => typeof part === "string"))
+    .map(([text, code, detail]) => ({ text, code, detail }));
+}
+
+export function hasExplanation(note: ModelNote): boolean {
+  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0;
+}
 
 export type Phrase = [number, number, number];
 
@@ -100,6 +115,8 @@ export function parseModelNote(value: string | undefined): ModelNote | null {
       Array.isArray(parsed.flip) && isPhrase([parsed.flip[0], parsed.flip[1], 0], words.length) && typeof parsed.flip[2] === "string"
         ? parsed.flip
         : null,
+    sameDay: similarQuestions(parsed.same_day),
+    coded: similarQuestions(parsed.coded),
   };
 }
 

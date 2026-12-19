@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import { ModelDetails, ShadedWords } from "./ModelDetails";
+import { Explanation, ModelDetails } from "./ModelDetails";
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { coderFields, isBlankOrNA, isTauriDesktop, modelCodings, modelNoteSummary, parseModelNote } from "./utils";
+import { coderFields, isBlankOrNA, isTauriDesktop, hasExplanation, modelCodings, modelNoteSummary, parseModelNote } from "./utils";
 
 const RUBRIC_URL =
   "https://www.dropbox.com/scl/fi/hk484lt52g8u4j87q8wcg/RubricApril2026.xlsx";
@@ -48,6 +48,7 @@ type QuestionPanelProps = {
   onToggleFlag: () => void;
   questionSectionRef: any;
   questionNumber: number;
+  onOpenQuestion?: (text: string) => void;
 };
 
 export function QuestionPanel({
@@ -60,10 +61,11 @@ export function QuestionPanel({
   onToggleFlag,
   questionSectionRef,
   questionNumber,
+  onOpenQuestion,
 }: QuestionPanelProps) {
   const models = modelCodings(currentRow);
   const [shadeWords, setShadeWords] = useState(false);
-  const shading = models.find(({ note }) => note.words.length > 0)?.note;
+  const shading = models.find(({ note }) => hasExplanation(note))?.note;
   const keys = Object.keys(currentRow || {});
   const coderKeys = isCompareFile && currentRow
     ? coderFields(currentRow)
@@ -197,7 +199,8 @@ export function QuestionPanel({
               }
             >
               {(() => {
-                if (field === "Question" && shadeWords && shading) return <ShadedWords note={shading} />;
+                if (field === "Question" && shadeWords && shading)
+                  return <Explanation note={shading} onOpenQuestion={onOpenQuestion} question={String(currentRow?.[field] ?? "")} />;
                 const fLower = field.toLowerCase();
                 if (fLower === "vote") {
                   let hasMajority = false;

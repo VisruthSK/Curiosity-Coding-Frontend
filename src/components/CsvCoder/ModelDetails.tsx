@@ -1,7 +1,7 @@
 import * as Plot from "@observablehq/plot";
 import { useEffect, useRef } from "preact/hooks";
 import { codingOptions } from "../../data/codingOptions";
-import type { ModelCoding, ModelNote } from "./utils";
+import type { ModelCoding, ModelNote, SimilarQuestion } from "./utils";
 
 function codeLabel(code: string) {
   return codingOptions.find((option) => option.code === code)?.label ?? "";
@@ -106,6 +106,76 @@ export function ShadedWords({ note }: { note: ModelNote }) {
               </span>
             ) : null,
           )}
+        </span>
+      )}
+    </>
+  );
+}
+
+function SimilarList({
+  title,
+  items,
+  onOpen,
+}: {
+  title: string;
+  items: SimilarQuestion[];
+  onOpen?: (text: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <span className="grid content-start gap-1.5">
+      <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">{title}</span>
+      {items.map(({ text, code, detail }) => {
+        const body = (
+          <>
+            <span
+              className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${
+                detail === "model"
+                  ? "border border-dashed border-neutral-400 text-neutral-600 dark:border-neutral-500 dark:text-neutral-300"
+                  : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200"
+              }`}
+              title={detail === "model" ? "Model's code" : detail === "human" ? "Human code" : `Human code, ${detail}`}
+            >
+              {code || "NA"}
+            </span>
+            <span className="line-clamp-2 text-sm leading-5 text-neutral-700 dark:text-neutral-300">{text}</span>
+          </>
+        );
+        return onOpen ? (
+          <button
+            className="flex items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-white dark:hover:bg-neutral-900"
+            key={text}
+            onClick={() => onOpen(text)}
+            type="button"
+          >
+            {body}
+          </button>
+        ) : (
+          <span className="flex items-start gap-2 px-1.5 py-1" key={text}>
+            {body}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export function Explanation({
+  note,
+  question,
+  onOpenQuestion,
+}: {
+  note: ModelNote;
+  question: string;
+  onOpenQuestion?: (text: string) => void;
+}) {
+  return (
+    <>
+      {note.phrases.length > 0 ? <ShadedWords note={note} /> : question}
+      {(note.sameDay.length > 0 || note.coded.length > 0) && (
+        <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
+          <SimilarList items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
+          <SimilarList items={note.coded} title="Coded like" />
         </span>
       )}
     </>

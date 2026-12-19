@@ -605,6 +605,10 @@ export default function CsvCoder() {
                 onToggleFlag={() => dispatch({ type: "toggle_flag" })}
                 questionSectionRef={questionSectionRef}
                 questionNumber={Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1}
+                onOpenQuestion={(text) => {
+                  const index = sessionState.rows.findIndex((row) => (row.Question ?? "").trim() === text.trim());
+                  if (index >= 0) openRow(index);
+                }}
               />
               <CodingPanel
                 currentRow={currentRow}
