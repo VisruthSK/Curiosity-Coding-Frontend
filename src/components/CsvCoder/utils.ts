@@ -57,7 +57,43 @@ export type ModelNote = {
   flip: [number, number, string] | null;
   sameDay: SimilarQuestion[];
   coded: SimilarQuestion[];
+  reason: string | null;
+  shapley: ShapleyNote | null;
 };
+
+export type IdeaShare = { idea: string; logOdds: number; share: number; spans: [number, number][] };
+
+export type ShapleyNote = {
+  rival: string | null;
+  lead: number;
+  ideas: IdeaShare[];
+  minimalSet: string[];
+  codeWithout: string | null;
+};
+
+function isSpan(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 && value.every(Number.isInteger) && 0 <= value[0] && value[0] < value[1];
+}
+
+function shapleyNote(value: any): ShapleyNote | null {
+  if (!value || !Array.isArray(value.ideas)) return null;
+  const ideas = value.ideas
+    .filter((item: any) => typeof item?.idea === "string" && Number.isFinite(item.log_odds) && Number.isFinite(item.share))
+    .map((item: any) => ({
+      idea: item.idea,
+      logOdds: item.log_odds,
+      share: item.share,
+      spans: Array.isArray(item.spans) ? item.spans.filter(isSpan) : [],
+    }));
+  if (ideas.length === 0) return null;
+  return {
+    rival: typeof value.rival === "string" ? value.rival : null,
+    lead: Number.isFinite(value.lead_log_odds) ? value.lead_log_odds : 0,
+    ideas,
+    minimalSet: Array.isArray(value.minimal_set) ? value.minimal_set.filter((idea: unknown) => typeof idea === "string") : [],
+    codeWithout: typeof value.code_without === "string" ? value.code_without : null,
+  };
+}
 
 export type SimilarQuestion = { text: string; code: string; detail: string };
 
@@ -69,7 +105,7 @@ function similarQuestions(value: unknown): SimilarQuestion[] {
 }
 
 export function hasExplanation(note: ModelNote): boolean {
-  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0;
+  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0 || note.shapley !== null;
 }
 
 export type Phrase = [number, number, number];
@@ -117,6 +153,8 @@ export function parseModelNote(value: string | undefined): ModelNote | null {
         : null,
     sameDay: similarQuestions(parsed.same_day),
     coded: similarQuestions(parsed.coded),
+    reason: typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason : null,
+    shapley: shapleyNote(parsed.shapley),
   };
 }
 

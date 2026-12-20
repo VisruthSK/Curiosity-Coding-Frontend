@@ -22,6 +22,40 @@ describe("model notes", () => {
     expect(modelNoteSummary(parsed!)).toBe("2a 80%, 1a 15%");
   });
 
+  it("reads the reason and the Shapley share of each idea, with its words in the question", () => {
+    const parsed = parseModelNote(
+      JSON.stringify({
+        ...JSON.parse(note),
+        reason: "The model chose 2a mainly because the question asks why.",
+        shapley: {
+          code: "2a",
+          rival: "1a",
+          probability: 0.8,
+          lead_log_odds: 1.67,
+          ideas: [
+            { idea: "asks why", log_odds: 1.2, share: 0.8, words: ["why"], spans: [[0, 1], [3, 2]] },
+            { idea: "is short", log_odds: -0.3, share: -0.2, words: [], spans: [] },
+            { idea: 5, log_odds: 1, share: 1 },
+          ],
+          minimal_set: ["asks why"],
+          code_without: "1a",
+        },
+      }),
+    );
+    expect(parsed?.reason).toBe("The model chose 2a mainly because the question asks why.");
+    expect(parsed?.shapley).toEqual({
+      rival: "1a",
+      lead: 1.67,
+      ideas: [
+        { idea: "asks why", logOdds: 1.2, share: 0.8, spans: [[0, 1]] },
+        { idea: "is short", logOdds: -0.3, share: -0.2, spans: [] },
+      ],
+      minimalSet: ["asks why"],
+      codeWithout: "1a",
+    });
+    expect(parseModelNote(note)?.shapley).toBeNull();
+  });
+
   it("leaves ordinary notes alone", () => {
     expect(parseModelNote("unsure between 2a and 2c")).toBeNull();
     expect(parseModelNote('{"code": "2a"}')).toBeNull();

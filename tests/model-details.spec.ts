@@ -69,6 +69,47 @@ test("coder notes show the model's code set, word contributions and every code's
   await page.screenshot({ path: process.env.MODEL_DETAILS_SCREENSHOT ?? join(tmpdir(), "model-details.png"), fullPage: true });
 });
 
+function shapleyNote() {
+  return JSON.stringify({
+    ...JSON.parse(modelNote("2g")),
+    reason: "The model chose 2g mainly because the question asks about the sample variance.",
+    shapley: {
+      code: "2g",
+      rival: "2c",
+      probability: 0.62,
+      lead_log_odds: 1.13,
+      ideas: [
+        { idea: "asks about the sample variance", log_odds: 0.9, share: 0.75, words: ["sample", "variance"], spans: [[5, 7]] },
+        { idea: "asks why a method is used", log_odds: 0.3, share: 0.25, words: ["Why"], spans: [[0, 1]] },
+        { idea: "contrasts two methods", log_odds: -0.2, share: -0.17, words: ["instead?"], spans: [[7, 8]] },
+      ],
+      minimal_set: ["asks about the sample variance"],
+      code_without: "2c",
+    },
+  });
+}
+
+test("the explanation states the model's reason and shades the words of each idea by its Shapley share", async ({ page }) => {
+  await open(
+    page,
+    fixture([header, `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,note,NA,2g,${csvCell(shapleyNote())},NA,NA,NA,NA`]),
+  );
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.getByText("The model chose 2g mainly because the question asks about the sample variance.")).toBeVisible();
+  await expect(page.getByText("Ideas behind 2g")).toBeVisible();
+  await expect(page.locator("[data-idea]")).toHaveCount(3);
+  await expect(page.locator("span[data-shapley]")).toHaveCount(4);
+  await expect(page.getByText("decisive", { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/Without the decisive idea, the model would code it\s+2c/)).toBeVisible();
+  await page.locator("[data-idea]").first().hover();
+  const outlined = page.locator("span[data-shapley].outline-2");
+  await expect(outlined).toHaveText([/^sample/, /^variance/]);
+  await page.screenshot({ path: process.env.SHAPLEY_SCREENSHOT ?? join(tmpdir(), "shapley.png"), fullPage: true });
+  await page.getByRole("button", { name: "Words" }).click();
+  await expect(page.locator("span[data-shapley]")).toHaveCount(0);
+  await expect(page.locator("span[data-contribution]")).toHaveCount(2);
+});
+
 test("no model chart without a model coding", async ({ page }) => {
   const path = fixture([header.replace(",Model,ModelNotes,ModelFlag", ""), "C,1,Day 1,2025-04-07,Why?,NA,NA,NA,NA,2b,note,NA,NA,NA,NA"]);
   await open(page, path);

@@ -1,7 +1,7 @@
 import * as Plot from "@observablehq/plot";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { codingOptions } from "../../data/codingOptions";
-import type { ModelCoding, ModelNote, SimilarQuestion } from "./utils";
+import type { IdeaShare, ModelCoding, ModelNote, ShapleyNote, SimilarQuestion } from "./utils";
 
 function codeLabel(code: string) {
   return codingOptions.find((option) => option.code === code)?.label ?? "";
@@ -166,6 +166,129 @@ function SimilarList({
   );
 }
 
+function covers(idea: IdeaShare, word: number) {
+  return idea.spans.some(([start, end]) => start <= word && word < end);
+}
+
+function wordValues(shapley: ShapleyNote, count: number) {
+  const values = Array.from({ length: count }, () => 0);
+  for (const idea of shapley.ideas) {
+    const covered = values.map((_, word) => word).filter((word) => covers(idea, word));
+    for (const word of covered) values[word] += idea.logOdds / covered.length;
+  }
+  return values;
+}
+
+function percent(share: number) {
+  return `${share >= 0 ? "" : "−"}${Math.round(100 * Math.abs(share))}%`;
+}
+
+export function IdeaWords({
+  note,
+  shapley,
+  question,
+  active,
+}: {
+  note: ModelNote;
+  shapley: ShapleyNote;
+  question: string;
+  active: number | null;
+}) {
+  const bounds = wordBounds(question);
+  const values = wordValues(shapley, bounds.length);
+  const largest = Math.max(...values.map(Math.abs), 1e-9);
+  const rival = shapley.rival ?? "other codes";
+  const pieces: { text: string; word: number | null }[] = [];
+  let cursor = 0;
+  bounds.forEach(([start, end], word) => {
+    if (start > cursor) pieces.push({ text: question.slice(cursor, start), word: null });
+    pieces.push({ text: question.slice(start, end), word });
+    cursor = end;
+  });
+  if (cursor < question.length) pieces.push({ text: question.slice(cursor), word: null });
+  return (
+    <>
+      {pieces.map(({ text, word }, index) => {
+        if (word === null || values[word] === 0) return <span key={index}>{text}</span>;
+        const ideas = shapley.ideas.filter((idea) => covers(idea, word));
+        const highlighted = active !== null && covers(shapley.ideas[active], word);
+        const dimmed = active !== null && !highlighted;
+        return (
+          <span
+            className={`group relative cursor-default rounded-sm [box-decoration-break:clone] transition-opacity ${
+              highlighted ? "outline-2 outline-neutral-800 dark:outline-neutral-100" : "hover:outline-2 hover:outline-neutral-400/60"
+            } ${dimmed ? "opacity-40" : ""}`}
+            data-shapley={values[word]}
+            key={index}
+            style={{ backgroundColor: shade(values[word], largest), boxShadow: `0 0 0 2px ${shade(values[word], largest)}` }}
+          >
+            {text}
+            <span
+              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden w-max max-w-xs -translate-x-1/2 rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900"
+              role="tooltip"
+            >
+              {ideas.map((idea) => (
+                <span className="block" key={idea.idea}>
+                  <span className="tabular-nums">{percent(idea.share)}</span> {idea.share >= 0 ? `for ${note.code}` : `for ${rival}`}: {idea.idea}
+                </span>
+              ))}
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+export function IdeaList({
+  note,
+  shapley,
+  onActive,
+}: {
+  note: ModelNote;
+  shapley: ShapleyNote;
+  onActive: (index: number | null) => void;
+}) {
+  const largest = Math.max(...shapley.ideas.map(({ share }) => Math.abs(share)), 1e-9);
+  const decisive = new Set(shapley.minimalSet);
+  return (
+    <span className="mt-4 grid gap-1.5 border-t border-stone-200 pt-3 dark:border-neutral-700">
+      <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Ideas behind {note.code}</span>
+      {shapley.ideas.map((idea, index) => (
+        <span
+          className="grid grid-cols-[5rem_3rem_1fr] items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-white dark:hover:bg-neutral-900"
+          data-idea={idea.idea}
+          key={idea.idea}
+          onMouseEnter={() => onActive(index)}
+          onMouseLeave={() => onActive(null)}
+        >
+          <span className="h-2.5 overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+            <span
+              className="block h-full rounded-full"
+              style={{ width: `${(100 * Math.abs(idea.share)) / largest}%`, backgroundColor: idea.share >= 0 ? TOWARD : AWAY }}
+            />
+          </span>
+          <span className="text-right font-mono text-xs tabular-nums text-neutral-600 dark:text-neutral-400">{percent(idea.share)}</span>
+          <span className="leading-5 text-neutral-700 dark:text-neutral-300">
+            {idea.idea}
+            {decisive.has(idea.idea) && (
+              <span className="ml-1.5 rounded bg-neutral-200 px-1 py-0.5 text-[10px] font-semibold uppercase text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200">
+                decisive
+              </span>
+            )}
+          </span>
+        </span>
+      ))}
+      {shapley.minimalSet.length > 0 && shapley.codeWithout && (
+        <span className="px-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+          Without the decisive {shapley.minimalSet.length === 1 ? "idea" : "ideas"}, the model would code it{" "}
+          <span className="font-semibold text-neutral-700 dark:text-neutral-200">{shapley.codeWithout}</span> {codeLabel(shapley.codeWithout)}.
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Explanation({
   note,
   question,
@@ -175,9 +298,36 @@ export function Explanation({
   question: string;
   onOpenQuestion?: (text: string) => void;
 }) {
+  const [view, setView] = useState<"ideas" | "words">("ideas");
+  const [active, setActive] = useState<number | null>(null);
+  const shapley = note.shapley;
+  const showIdeas = shapley !== null && (view === "ideas" || note.phrases.length === 0);
   return (
     <>
-      {note.phrases.length > 0 ? <ShadedWords note={note} question={question} /> : question}
+      {note.reason && <span className="mb-3 block text-sm leading-6 text-neutral-600 dark:text-neutral-400">{note.reason}</span>}
+      {shapley && note.phrases.length > 0 && (
+        <span className="mb-2 flex w-max rounded-md border border-stone-200 p-0.5 text-xs font-medium dark:border-neutral-700" role="group">
+          {(["ideas", "words"] as const).map((option) => (
+            <button
+              aria-pressed={view === option}
+              className={`rounded px-2 py-0.5 ${view === option ? "bg-neutral-800 text-white dark:bg-neutral-200 dark:text-neutral-900" : "text-neutral-600 dark:text-neutral-400"}`}
+              key={option}
+              onClick={() => setView(option)}
+              type="button"
+            >
+              {option === "ideas" ? "Ideas" : "Words"}
+            </button>
+          ))}
+        </span>
+      )}
+      {showIdeas ? (
+        <IdeaWords active={active} note={note} question={question} shapley={shapley} />
+      ) : note.phrases.length > 0 ? (
+        <ShadedWords note={note} question={question} />
+      ) : (
+        question
+      )}
+      {showIdeas && <IdeaList note={note} onActive={setActive} shapley={shapley} />}
       {(note.sameDay.length > 0 || note.coded.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
           <SimilarList items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
