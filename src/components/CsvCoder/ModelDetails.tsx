@@ -1,7 +1,8 @@
 import * as Plot from "@observablehq/plot";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { codingOptions } from "../../data/codingOptions";
-import type { IdeaShare, ModelCoding, ModelNote, ShapleyNote, SimilarQuestion } from "./utils";
+import type {
+  BoundaryEdit, IdeaShare, ModelCoding, ModelNote, ShapleyNote, SimilarQuestion } from "./utils";
 
 function codeLabel(code: string) {
   return codingOptions.find((option) => option.code === code)?.label ?? "";
@@ -293,6 +294,11 @@ export function IdeaList({
           </span>
           <span className="text-right font-mono text-xs tabular-nums text-neutral-600 dark:text-neutral-400">{percent(idea.share)}</span>
           <span className="leading-5 text-neutral-700 dark:text-neutral-300">
+            {idea.concept && (
+              <span className="mr-1.5 rounded bg-blue-50 px-1 py-0.5 text-[10px] font-semibold uppercase text-blue-800 dark:bg-blue-950/60 dark:text-blue-200" data-concept>
+                {idea.concept}
+              </span>
+            )}
             {idea.idea}
             {decisive.has(idea.idea) && (
               <span className="ml-1.5 rounded bg-neutral-200 px-1 py-0.5 text-[10px] font-semibold uppercase text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200">
@@ -335,6 +341,38 @@ export function IdeaList({
           <span className="font-semibold text-neutral-700 dark:text-neutral-200">{shapley.codeWithout}</span> {codeLabel(shapley.codeWithout)}.
         </span>
       )}
+    </span>
+  );
+}
+
+function changedWords(original: string, edited: string) {
+  const kept = new Set(original.toLowerCase().split(/\s+/));
+  return edited.split(/(\s+)/).map((piece, index) =>
+    /\S/.test(piece) && !kept.has(piece.toLowerCase()) ? (
+      <mark className="rounded-sm bg-amber-100 px-0.5 text-neutral-900 dark:bg-amber-500/30 dark:text-neutral-50" key={index}>
+        {piece}
+      </mark>
+    ) : (
+      <span key={index}>{piece}</span>
+    ),
+  );
+}
+
+function BoundaryList({ edits, question }: { edits: BoundaryEdit[]; question: string }) {
+  if (edits.length === 0) return null;
+  return (
+    <span className="mt-4 grid gap-1.5 border-t border-stone-200 pt-3 dark:border-neutral-700">
+      <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Would be coded differently if</span>
+      {edits.map((edit) => (
+        <span className="grid grid-cols-[4.5rem_1fr] gap-2 px-1.5 py-1 text-sm" data-boundary={edit.code} key={edit.code}>
+          <span className="font-mono text-xs text-neutral-600 dark:text-neutral-400">
+            <span className="font-semibold text-neutral-800 dark:text-neutral-100">{edit.code}</span> {Math.round(edit.probability * 100)}%
+          </span>
+          <span className="leading-5 text-neutral-700 dark:text-neutral-300" title={codeLabel(edit.code)}>
+            {changedWords(question, edit.question)}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }
@@ -404,6 +442,7 @@ export function Explanation({
         question
       )}
       {showIdeas && <IdeaList note={shownNote} onActive={setActive} shapley={shapley} />}
+      {showIdeas && note.shapley && <BoundaryList edits={note.shapley.boundary} question={question} />}
       {(note.sameDay.length > 0 || note.coded.length > 0 || note.taught.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
           <SimilarList canOpen={canOpenQuestion} items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />

@@ -50,11 +50,12 @@ describe("model notes", () => {
     expect(parsed?.reason).toBe("The model chose 2a mainly because the question asks why.");
     expect(parsed?.shapley).toEqual({
       alternatives: [],
+      boundary: [],
       rival: "1a",
       lead: 1.67,
       ideas: [
-        { idea: "asks why", logOdds: 1.2, share: 0.8, spans: [[0, 1]], without: { code: "1a", probability: 0.3, question: "now" } },
-        { idea: "is short", logOdds: -0.3, share: -0.2, spans: [], without: null },
+        { idea: "asks why", concept: null, logOdds: 1.2, share: 0.8, spans: [[0, 1]], without: { code: "1a", probability: 0.3, question: "now" } },
+        { idea: "is short", concept: null, logOdds: -0.3, share: -0.2, spans: [], without: null },
       ],
       minimalSet: ["asks why"],
       codeWithout: "1a",

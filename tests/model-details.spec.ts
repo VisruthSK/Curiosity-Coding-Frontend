@@ -85,6 +85,7 @@ function shapleyNote() {
       ideas: [
         {
           idea: "asks about the sample variance",
+          concept: "names a statistic",
           log_odds: 0.9,
           share: 0.75,
           words: ["sample", "variance"],
@@ -96,6 +97,7 @@ function shapleyNote() {
       ],
       minimal_set: ["asks about the sample variance"],
       code_without: "2c",
+      boundary: [{ code: "2c", probability: 0.54, question: "Why do we use the word variance instead?" }],
       alternatives: [
         {
           code: "2c",
@@ -134,6 +136,9 @@ test("the explanation states the model's reason and shades the words of each ide
   const tip = (await page.locator("span[data-shapley]").first().getByRole("tooltip").boundingBox())!;
   expect(tip.x).toBeGreaterThanOrEqual(box.x);
   await page.screenshot({ path: process.env.SHAPLEY_SCREENSHOT ?? join(tmpdir(), "shapley.png"), fullPage: true });
+  await expect(page.locator("[data-concept]")).toHaveText(["names a statistic"]);
+  await expect(page.locator('[data-boundary="2c"]')).toContainText("2c 54%");
+  await expect(page.locator('[data-boundary="2c"] mark')).toHaveText(["word"]);
   await page.locator('[data-focus="2c"]').click();
   await expect(page.getByText("Ideas behind 2c")).toBeVisible();
   await expect(page.locator("[data-idea]")).toHaveCount(1);

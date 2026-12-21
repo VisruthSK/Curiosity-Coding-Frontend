@@ -64,7 +64,16 @@ export type ModelNote = {
 
 export type IdeaWithout = { code: string; probability: number; question: string };
 
-export type IdeaShare = { idea: string; logOdds: number; share: number; spans: [number, number][]; without: IdeaWithout | null };
+export type IdeaShare = {
+  idea: string;
+  concept: string | null;
+  logOdds: number;
+  share: number;
+  spans: [number, number][];
+  without: IdeaWithout | null;
+};
+
+export type BoundaryEdit = { code: string; probability: number; question: string };
 
 function ideaWithout(value: any): IdeaWithout | null {
   if (!value || typeof value.code !== "string" || !Number.isFinite(value.probability) || typeof value.question !== "string") return null;
@@ -75,6 +84,7 @@ export type Alternative = { code: string; probability: number; reason: string; i
 
 export type ShapleyNote = {
   alternatives: Alternative[];
+  boundary: BoundaryEdit[];
   rival: string | null;
   lead: number;
   ideas: IdeaShare[];
@@ -96,7 +106,15 @@ function ideaShares(value: unknown): IdeaShare[] {
       share: item.share,
       spans: Array.isArray(item.spans) ? item.spans.filter(isSpan) : [],
       without: ideaWithout(item.without),
+      concept: typeof item.concept === "string" ? item.concept : null,
     }));
+}
+
+function boundaryEdits(value: unknown): BoundaryEdit[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item: any) => typeof item?.code === "string" && Number.isFinite(item.probability) && typeof item.question === "string")
+    .map((item: any) => ({ code: item.code, probability: item.probability, question: item.question }));
 }
 
 function alternatives(value: unknown): Alternative[] {
@@ -118,6 +136,7 @@ function shapleyNote(value: any): ShapleyNote | null {
   if (ideas.length === 0) return null;
   return {
     alternatives: alternatives(value.alternatives),
+    boundary: boundaryEdits(value.boundary),
     rival: typeof value.rival === "string" ? value.rival : null,
     lead: Number.isFinite(value.lead_log_odds) ? value.lead_log_odds : 0,
     ideas,
