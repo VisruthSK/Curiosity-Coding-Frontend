@@ -181,7 +181,8 @@ export function hasModelCodings(rows: CsvRow[]): boolean {
 }
 
 export function modelNoteSummary(note: ModelNote): string {
-  if (note.codeSet.length < 2) return "";
+  const chosen = note.probabilities.find(([code]) => code === note.code);
+  if (note.codeSet.length < 2) return chosen ? `${chosen[0]} ${Math.round(chosen[1] * 100)}%` : "";
   const shown = new Set([note.code, ...note.codeSet]);
   return note.probabilities
     .filter(([code]) => shown.has(code))

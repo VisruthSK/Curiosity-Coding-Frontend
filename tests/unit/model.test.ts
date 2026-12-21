@@ -22,6 +22,11 @@ describe("model notes", () => {
     expect(modelNoteSummary(parsed!)).toBe("2a 80%, 1a 15%");
   });
 
+  it("summarises a single-code note with its probability", () => {
+    const parsed = parseModelNote(JSON.stringify({ ...JSON.parse(note), code_set: ["2a"] }));
+    expect(modelNoteSummary(parsed!)).toBe("2a 80%");
+  });
+
   it("reads the reason and the Shapley share of each idea, with its words in the question", () => {
     const parsed = parseModelNote(
       JSON.stringify({

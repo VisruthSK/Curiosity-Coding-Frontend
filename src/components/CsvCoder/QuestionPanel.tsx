@@ -194,6 +194,7 @@ export function QuestionPanel({
               </button>
             )}
             <dd
+              data-question-text={field === "Question" || undefined}
               className={
                 field === "Question"
                   ? "mt-2 whitespace-pre-wrap text-base leading-7 text-neutral-950 dark:text-neutral-50 sm:text-lg xl:text-xl xl:leading-8"

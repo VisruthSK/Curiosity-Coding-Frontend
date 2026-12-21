@@ -60,6 +60,18 @@ function wordBounds(text: string): [number, number][] {
   return [...text.matchAll(/\S+/g)].map((match) => [match.index, match.index + match[0].length]);
 }
 
+const TOOLTIP_ROOM = 180;
+
+function placeTooltip(event: { currentTarget: HTMLElement }) {
+  const word = event.currentTarget.getBoundingClientRect();
+  const box = (event.currentTarget.closest("[data-question-text]") ?? event.currentTarget.parentElement)!.getBoundingClientRect();
+  const middle = (word.left + word.right) / 2;
+  event.currentTarget.dataset.tip = middle - box.left < TOOLTIP_ROOM ? "start" : box.right - middle < TOOLTIP_ROOM ? "end" : "center";
+}
+
+const TOOLTIP_PLACE =
+  "left-1/2 -translate-x-1/2 group-data-[tip=start]:left-0 group-data-[tip=start]:translate-x-0 group-data-[tip=end]:left-auto group-data-[tip=end]:right-0 group-data-[tip=end]:translate-x-0";
+
 export function ShadedWords({ note, question }: { note: ModelNote; question: string }) {
   const largest = Math.max(...note.phrases.map(([, , value]) => Math.abs(value)), 1e-9);
   const rival = note.versus ?? "other codes";
@@ -84,11 +96,12 @@ export function ShadedWords({ note, question }: { note: ModelNote; question: str
             <span
               className="group relative cursor-default rounded-sm [box-decoration-break:clone] hover:outline-2 hover:outline-neutral-400/60"
               data-contribution={value}
+              onMouseEnter={placeTooltip}
               style={{ backgroundColor: shade(value, largest), boxShadow: `0 0 0 2px ${shade(value, largest)}` }}
             >
               {text}
               <span
-                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900"
+                className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden whitespace-nowrap ${TOOLTIP_PLACE} rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900`}
                 role="tooltip"
               >
                 <span className="tabular-nums">{value >= 0 ? "+" : "−"}{Math.abs(value).toFixed(2)}</span>{" "}
@@ -225,11 +238,12 @@ export function IdeaWords({
             } ${dimmed ? "opacity-40" : ""}`}
             data-shapley={values[word]}
             key={index}
+            onMouseEnter={placeTooltip}
             style={{ backgroundColor: shade(values[word], largest), boxShadow: `0 0 0 2px ${shade(values[word], largest)}` }}
           >
             {text}
             <span
-              className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden w-max max-w-xs -translate-x-1/2 rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900"
+              className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-xs ${TOOLTIP_PLACE} rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900`}
               role="tooltip"
             >
               {ideas.map((idea) => (

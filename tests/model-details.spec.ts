@@ -107,6 +107,10 @@ test("the explanation states the model's reason and shades the words of each ide
   await page.locator("[data-idea]").first().hover();
   const outlined = page.locator("span[data-shapley].outline-2");
   await expect(outlined).toHaveText([/^sample/, /^variance/]);
+  await page.locator("span[data-shapley]").first().hover();
+  const box = (await page.locator("dd[data-question-text]").boundingBox())!;
+  const tip = (await page.locator("span[data-shapley]").first().getByRole("tooltip").boundingBox())!;
+  expect(tip.x).toBeGreaterThanOrEqual(box.x);
   await page.screenshot({ path: process.env.SHAPLEY_SCREENSHOT ?? join(tmpdir(), "shapley.png"), fullPage: true });
   await page.getByRole("button", { name: "Words" }).click();
   await expect(page.locator("span[data-shapley]")).toHaveCount(0);
