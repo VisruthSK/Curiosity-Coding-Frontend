@@ -96,6 +96,14 @@ function shapleyNote() {
       ],
       minimal_set: ["asks about the sample variance"],
       code_without: "2c",
+      alternatives: [
+        {
+          code: "2c",
+          probability: 0.2,
+          reason: "It could also be 2c (20%) because it contrasts two methods.",
+          ideas: [{ idea: "contrasts two methods", log_odds: 0.5, share: 0.8, words: ["instead?"], spans: [[7, 8]] }],
+        },
+      ],
     },
   });
 }
@@ -126,6 +134,11 @@ test("the explanation states the model's reason and shades the words of each ide
   const tip = (await page.locator("span[data-shapley]").first().getByRole("tooltip").boundingBox())!;
   expect(tip.x).toBeGreaterThanOrEqual(box.x);
   await page.screenshot({ path: process.env.SHAPLEY_SCREENSHOT ?? join(tmpdir(), "shapley.png"), fullPage: true });
+  await page.locator('[data-focus="2c"]').click();
+  await expect(page.getByText("Ideas behind 2c")).toBeVisible();
+  await expect(page.locator("[data-idea]")).toHaveCount(1);
+  await page.locator('[data-focus="2g"]').click();
+  await expect(page.locator("[data-idea]")).toHaveCount(3);
   await page.getByRole("button", { name: "Words" }).click();
   await expect(page.locator("span[data-shapley]")).toHaveCount(0);
   await expect(page.locator("span[data-contribution]")).toHaveCount(2);
@@ -177,8 +190,8 @@ test("the explanation lists similar questions and opens a similar one from the s
   await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
   await expect(page.getByText("Similar today")).toBeVisible();
   await expect(page.getByText("What is the standard error of a mean?")).toBeVisible();
-  await expect(page.getByText("Learned 2g from")).toBeVisible();
-  await expect(page.locator('[title^="41% of what the training questions add to 2g"]')).toHaveText(/variance squared/);
+  await expect(page.getByText("Likely learned 2g from")).toBeVisible();
+  await expect(page.locator('[title^="41% of the push towards 2g"]')).toHaveText(/variance squared/);
   await expect(page.locator('[title^="Cosine similarity 0.880"]')).toHaveText(/standard error of a mean/);
   await expect(page.getByRole("button", { name: /What is a sampling frame\?/ })).toHaveCount(0);
   await expect(page.locator('[title="Cosine similarity 0.620"]')).toHaveText(/sampling frame/);

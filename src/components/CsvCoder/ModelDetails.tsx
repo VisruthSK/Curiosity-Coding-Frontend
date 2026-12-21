@@ -352,7 +352,12 @@ export function Explanation({
 }) {
   const [view, setView] = useState<"ideas" | "words">("ideas");
   const [active, setActive] = useState<number | null>(null);
-  const shapley = note.shapley;
+  const [focus, setFocus] = useState(0);
+  const options = note.shapley ? [{ code: note.code, ideas: note.shapley.ideas }, ...note.shapley.alternatives] : [];
+  const chosen = options[Math.min(focus, options.length - 1)];
+  const shapley =
+    note.shapley && chosen && focus > 0 ? { ...note.shapley, ideas: chosen.ideas, minimalSet: [], codeWithout: null } : note.shapley;
+  const shownNote = chosen && focus > 0 ? { ...note, code: chosen.code } : note;
   const showIdeas = shapley !== null && (view === "ideas" || note.phrases.length === 0);
   return (
     <>
@@ -372,14 +377,33 @@ export function Explanation({
           ))}
         </span>
       )}
+      {showIdeas && options.length > 1 && (
+        <span className="mb-2 flex w-max gap-1 text-xs font-medium" role="group">
+          {options.map((option, index) => (
+            <button
+              aria-pressed={focus === index}
+              className={`rounded border px-2 py-0.5 font-mono ${focus === index ? "border-neutral-800 bg-neutral-800 text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-neutral-900" : "border-stone-300 text-neutral-600 dark:border-neutral-600 dark:text-neutral-400"}`}
+              data-focus={option.code}
+              key={option.code}
+              onClick={() => {
+                setFocus(index);
+                setActive(null);
+              }}
+              type="button"
+            >
+              {option.code}
+            </button>
+          ))}
+        </span>
+      )}
       {showIdeas ? (
-        <IdeaWords active={active} note={note} question={question} shapley={shapley} />
+        <IdeaWords active={active} note={shownNote} question={question} shapley={shapley} />
       ) : note.phrases.length > 0 ? (
         <ShadedWords note={note} question={question} />
       ) : (
         question
       )}
-      {showIdeas && <IdeaList note={note} onActive={setActive} shapley={shapley} />}
+      {showIdeas && <IdeaList note={shownNote} onActive={setActive} shapley={shapley} />}
       {(note.sameDay.length > 0 || note.coded.length > 0 || note.taught.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
           <SimilarList canOpen={canOpenQuestion} items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
@@ -387,8 +411,8 @@ export function Explanation({
           <span className="sm:col-span-2">
             <SimilarList
               items={note.taught}
-              measure={(share) => `${Math.round(share * 100)}% of what the training questions add to ${note.code} over its runner-up`}
-              title={`Learned ${note.code} from`}
+              measure={(share) => `${Math.round(share * 100)}% of the push towards ${note.code} over its runner-up, from a linear stand-in that matches the model on about 9 in 10 questions`}
+              title={`Likely learned ${note.code} from`}
             />
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 sm:col-span-2">

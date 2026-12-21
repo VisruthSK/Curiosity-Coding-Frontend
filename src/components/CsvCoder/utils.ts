@@ -71,7 +71,10 @@ function ideaWithout(value: any): IdeaWithout | null {
   return { code: value.code, probability: value.probability, question: value.question };
 }
 
+export type Alternative = { code: string; probability: number; reason: string; ideas: IdeaShare[] };
+
 export type ShapleyNote = {
+  alternatives: Alternative[];
   rival: string | null;
   lead: number;
   ideas: IdeaShare[];
@@ -83,9 +86,9 @@ function isSpan(value: unknown): value is [number, number] {
   return Array.isArray(value) && value.length === 2 && value.every(Number.isInteger) && 0 <= value[0] && value[0] < value[1];
 }
 
-function shapleyNote(value: any): ShapleyNote | null {
-  if (!value || !Array.isArray(value.ideas)) return null;
-  const ideas = value.ideas
+function ideaShares(value: unknown): IdeaShare[] {
+  if (!Array.isArray(value)) return [];
+  return value
     .filter((item: any) => typeof item?.idea === "string" && Number.isFinite(item.log_odds) && Number.isFinite(item.share))
     .map((item: any) => ({
       idea: item.idea,
@@ -94,8 +97,27 @@ function shapleyNote(value: any): ShapleyNote | null {
       spans: Array.isArray(item.spans) ? item.spans.filter(isSpan) : [],
       without: ideaWithout(item.without),
     }));
+}
+
+function alternatives(value: unknown): Alternative[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item: any) => typeof item?.code === "string" && Number.isFinite(item.probability))
+    .map((item: any) => ({
+      code: item.code,
+      probability: item.probability,
+      reason: typeof item.reason === "string" ? item.reason : "",
+      ideas: ideaShares(item.ideas),
+    }))
+    .filter((item) => item.ideas.length > 0);
+}
+
+function shapleyNote(value: any): ShapleyNote | null {
+  if (!value) return null;
+  const ideas = ideaShares(value.ideas);
   if (ideas.length === 0) return null;
   return {
+    alternatives: alternatives(value.alternatives),
     rival: typeof value.rival === "string" ? value.rival : null,
     lead: Number.isFinite(value.lead_log_odds) ? value.lead_log_odds : 0,
     ideas,

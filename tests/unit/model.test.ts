@@ -49,6 +49,7 @@ describe("model notes", () => {
     );
     expect(parsed?.reason).toBe("The model chose 2a mainly because the question asks why.");
     expect(parsed?.shapley).toEqual({
+      alternatives: [],
       rival: "1a",
       lead: 1.67,
       ideas: [
