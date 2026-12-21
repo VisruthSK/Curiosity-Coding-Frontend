@@ -122,16 +122,19 @@ function SimilarList({
   title,
   items,
   onOpen,
+  canOpen,
 }: {
   title: string;
   items: SimilarQuestion[];
   onOpen?: (text: string) => void;
+  canOpen?: (text: string) => boolean;
 }) {
   if (items.length === 0) return null;
   return (
     <span className="grid content-start gap-1.5">
       <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">{title}</span>
-      {items.map(({ text, code, detail }) => {
+      {items.map(({ text, code, detail, similarity }) => {
+        const closeness = similarity === null ? undefined : `Cosine similarity ${similarity.toFixed(3)}`;
         const body = (
           <>
             <span
@@ -147,17 +150,19 @@ function SimilarList({
             <span className="line-clamp-2 text-sm leading-5 text-neutral-700 dark:text-neutral-300">{text}</span>
           </>
         );
-        return onOpen ? (
+        return onOpen && (canOpen?.(text) ?? true) ? (
           <button
             className="flex items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-white dark:hover:bg-neutral-900"
+            data-similarity={similarity ?? undefined}
             key={text}
             onClick={() => onOpen(text)}
+            title={closeness ? `${closeness}. Open this question` : "Open this question"}
             type="button"
           >
             {body}
           </button>
         ) : (
-          <span className="flex items-start gap-2 px-1.5 py-1" key={text}>
+          <span className="flex items-start gap-2 px-1.5 py-1" data-similarity={similarity ?? undefined} key={text} title={closeness}>
             {body}
           </span>
         );
@@ -293,10 +298,12 @@ export function Explanation({
   note,
   question,
   onOpenQuestion,
+  canOpenQuestion,
 }: {
   note: ModelNote;
   question: string;
   onOpenQuestion?: (text: string) => void;
+  canOpenQuestion?: (text: string) => boolean;
 }) {
   const [view, setView] = useState<"ideas" | "words">("ideas");
   const [active, setActive] = useState<number | null>(null);
@@ -330,8 +337,19 @@ export function Explanation({
       {showIdeas && <IdeaList note={note} onActive={setActive} shapley={shapley} />}
       {(note.sameDay.length > 0 || note.coded.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
-          <SimilarList items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
+          <SimilarList canOpen={canOpenQuestion} items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
           <SimilarList items={note.coded} title="Coded like" />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 sm:col-span-2">
+            <span className="flex items-center gap-1">
+              <span className="rounded bg-blue-100 px-1.5 font-mono font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">2a</span>
+              human code
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="rounded border border-dashed border-neutral-400 px-1.5 font-mono font-semibold text-neutral-600 dark:border-neutral-500 dark:text-neutral-300">2a</span>
+              model's code (not yet human coded)
+            </span>
+            <span>Hover a question for how close the model reads it.</span>
+          </span>
         </span>
       )}
     </>

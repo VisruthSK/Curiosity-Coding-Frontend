@@ -23,7 +23,10 @@ function modelNote(top: string) {
     words: ["Why", "do", "we", "use", "the", "sample", "variance", "instead?"],
     phrases: [[3, 4, -0.2], [5, 7, 0.9]],
     flip: [5, 7, "2c"],
-    same_day: [["Why divide by n minus one?", "2c", "model", 0.91]],
+    same_day: [
+      ["Why divide by n minus one?", "2c", "model", 0.91],
+      ["What is a sampling frame?", "2a", "human", 0.62],
+    ],
     coded: [["What is the standard error of a mean?", "2a", "Other course", 0.88]],
   });
 }
@@ -156,6 +159,10 @@ test("the explanation lists similar questions and opens a similar one from the s
   await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
   await expect(page.getByText("Similar today")).toBeVisible();
   await expect(page.getByText("What is the standard error of a mean?")).toBeVisible();
+  await expect(page.locator('[title^="Cosine similarity 0.880"]')).toHaveText(/standard error of a mean/);
+  await expect(page.getByRole("button", { name: /What is a sampling frame\?/ })).toHaveCount(0);
+  await expect(page.locator('[title="Cosine similarity 0.620"]')).toHaveText(/sampling frame/);
+  await expect(page.getByRole("button", { name: /Why divide by n minus one\?/ })).toHaveAttribute("title", "Cosine similarity 0.910. Open this question");
   await page.getByRole("button", { name: /Why divide by n minus one\?/ }).click();
   await expect(page.locator("dd").filter({ hasText: "Why divide by n minus one?" }).first()).toBeVisible();
   await expect(page.getByText("sample variance instead?")).toHaveCount(0);

@@ -95,13 +95,18 @@ function shapleyNote(value: any): ShapleyNote | null {
   };
 }
 
-export type SimilarQuestion = { text: string; code: string; detail: string };
+export type SimilarQuestion = { text: string; code: string; detail: string; similarity: number | null };
 
 function similarQuestions(value: unknown): SimilarQuestion[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is [string, string, string, ...unknown[]] => Array.isArray(item) && item.slice(0, 3).every((part) => typeof part === "string"))
-    .map(([text, code, detail]) => ({ text, code, detail }));
+    .map(([text, code, detail, similarity]) => ({
+      text,
+      code,
+      detail,
+      similarity: typeof similarity === "number" && Number.isFinite(similarity) ? similarity : null,
+    }));
 }
 
 export function hasExplanation(note: ModelNote): boolean {

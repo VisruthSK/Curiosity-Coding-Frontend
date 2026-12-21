@@ -49,6 +49,7 @@ type QuestionPanelProps = {
   questionSectionRef: any;
   questionNumber: number;
   onOpenQuestion?: (text: string) => void;
+  canOpenQuestion?: (text: string) => boolean;
 };
 
 export function QuestionPanel({
@@ -62,6 +63,7 @@ export function QuestionPanel({
   questionSectionRef,
   questionNumber,
   onOpenQuestion,
+  canOpenQuestion,
 }: QuestionPanelProps) {
   const models = modelCodings(currentRow);
   const [shadeWords, setShadeWords] = useState(false);
@@ -200,7 +202,7 @@ export function QuestionPanel({
             >
               {(() => {
                 if (field === "Question" && shadeWords && shading)
-                  return <Explanation note={shading} onOpenQuestion={onOpenQuestion} question={String(currentRow?.[field] ?? "")} />;
+                  return <Explanation canOpenQuestion={canOpenQuestion} note={shading} onOpenQuestion={onOpenQuestion} question={String(currentRow?.[field] ?? "")} />;
                 const fLower = field.toLowerCase();
                 if (fLower === "vote") {
                   let hasMajority = false;
