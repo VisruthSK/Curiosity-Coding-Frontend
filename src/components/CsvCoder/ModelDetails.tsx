@@ -136,18 +136,20 @@ function SimilarList({
   items,
   onOpen,
   canOpen,
+  measure = (value) => `Cosine similarity ${value.toFixed(3)}`,
 }: {
   title: string;
   items: SimilarQuestion[];
   onOpen?: (text: string) => void;
   canOpen?: (text: string) => boolean;
+  measure?: (value: number) => string;
 }) {
   if (items.length === 0) return null;
   return (
     <span className="grid content-start gap-1.5">
       <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">{title}</span>
       {items.map(({ text, code, detail, similarity }) => {
-        const closeness = similarity === null ? undefined : `Cosine similarity ${similarity.toFixed(3)}`;
+        const closeness = similarity === null ? undefined : measure(similarity);
         const body = (
           <>
             <span
@@ -378,10 +380,17 @@ export function Explanation({
         question
       )}
       {showIdeas && <IdeaList note={note} onActive={setActive} shapley={shapley} />}
-      {(note.sameDay.length > 0 || note.coded.length > 0) && (
+      {(note.sameDay.length > 0 || note.coded.length > 0 || note.taught.length > 0) && (
         <span className="mt-4 grid gap-4 border-t border-stone-200 pt-3 dark:border-neutral-700 sm:grid-cols-2">
           <SimilarList canOpen={canOpenQuestion} items={note.sameDay} onOpen={onOpenQuestion} title="Similar today" />
           <SimilarList items={note.coded} title="Coded like" />
+          <span className="sm:col-span-2">
+            <SimilarList
+              items={note.taught}
+              measure={(share) => `${Math.round(share * 100)}% of what the training questions add to ${note.code} over its runner-up`}
+              title={`Learned ${note.code} from`}
+            />
+          </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 sm:col-span-2">
             <span className="flex items-center gap-1">
               <span className="rounded bg-blue-100 px-1.5 font-mono font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">2a</span>

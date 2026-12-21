@@ -28,6 +28,7 @@ function modelNote(top: string) {
       ["What is a sampling frame?", "2a", "human", 0.62],
     ],
     coded: [["What is the standard error of a mean?", "2a", "Other course", 0.88]],
+    taught: [["Why is the variance squared?", "2g", "Other course", 0.41]],
   });
 }
 
@@ -176,6 +177,8 @@ test("the explanation lists similar questions and opens a similar one from the s
   await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
   await expect(page.getByText("Similar today")).toBeVisible();
   await expect(page.getByText("What is the standard error of a mean?")).toBeVisible();
+  await expect(page.getByText("Learned 2g from")).toBeVisible();
+  await expect(page.locator('[title^="41% of what the training questions add to 2g"]')).toHaveText(/variance squared/);
   await expect(page.locator('[title^="Cosine similarity 0.880"]')).toHaveText(/standard error of a mean/);
   await expect(page.getByRole("button", { name: /What is a sampling frame\?/ })).toHaveCount(0);
   await expect(page.locator('[title="Cosine similarity 0.620"]')).toHaveText(/sampling frame/);

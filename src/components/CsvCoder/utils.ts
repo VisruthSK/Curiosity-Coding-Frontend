@@ -57,6 +57,7 @@ export type ModelNote = {
   flip: [number, number, string] | null;
   sameDay: SimilarQuestion[];
   coded: SimilarQuestion[];
+  taught: SimilarQuestion[];
   reason: string | null;
   shapley: ShapleyNote | null;
 };
@@ -118,7 +119,7 @@ function similarQuestions(value: unknown): SimilarQuestion[] {
 }
 
 export function hasExplanation(note: ModelNote): boolean {
-  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0 || note.shapley !== null;
+  return note.phrases.length > 0 || note.sameDay.length > 0 || note.coded.length > 0 || note.taught.length > 0 || note.shapley !== null;
 }
 
 export type Phrase = [number, number, number];
@@ -166,6 +167,7 @@ export function parseModelNote(value: string | undefined): ModelNote | null {
         : null,
     sameDay: similarQuestions(parsed.same_day),
     coded: similarQuestions(parsed.coded),
+    taught: similarQuestions(parsed.taught),
     reason: typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason : null,
     shapley: shapleyNote(parsed.shapley),
   };
