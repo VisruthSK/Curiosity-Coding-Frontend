@@ -61,7 +61,14 @@ export type ModelNote = {
   shapley: ShapleyNote | null;
 };
 
-export type IdeaShare = { idea: string; logOdds: number; share: number; spans: [number, number][] };
+export type IdeaWithout = { code: string; probability: number; question: string };
+
+export type IdeaShare = { idea: string; logOdds: number; share: number; spans: [number, number][]; without: IdeaWithout | null };
+
+function ideaWithout(value: any): IdeaWithout | null {
+  if (!value || typeof value.code !== "string" || !Number.isFinite(value.probability) || typeof value.question !== "string") return null;
+  return { code: value.code, probability: value.probability, question: value.question };
+}
 
 export type ShapleyNote = {
   rival: string | null;
@@ -84,6 +91,7 @@ function shapleyNote(value: any): ShapleyNote | null {
       logOdds: item.log_odds,
       share: item.share,
       spans: Array.isArray(item.spans) ? item.spans.filter(isSpan) : [],
+      without: ideaWithout(item.without),
     }));
   if (ideas.length === 0) return null;
   return {

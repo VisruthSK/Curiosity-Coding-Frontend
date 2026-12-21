@@ -38,8 +38,8 @@ describe("model notes", () => {
           probability: 0.8,
           lead_log_odds: 1.67,
           ideas: [
-            { idea: "asks why", log_odds: 1.2, share: 0.8, words: ["why"], spans: [[0, 1], [3, 2]] },
-            { idea: "is short", log_odds: -0.3, share: -0.2, words: [], spans: [] },
+            { idea: "asks why", log_odds: 1.2, share: 0.8, words: ["why"], spans: [[0, 1], [3, 2]], without: { code: "1a", probability: 0.3, question: "now" } },
+            { idea: "is short", log_odds: -0.3, share: -0.2, words: [], spans: [], without: { code: "2a" } },
             { idea: 5, log_odds: 1, share: 1 },
           ],
           minimal_set: ["asks why"],
@@ -52,8 +52,8 @@ describe("model notes", () => {
       rival: "1a",
       lead: 1.67,
       ideas: [
-        { idea: "asks why", logOdds: 1.2, share: 0.8, spans: [[0, 1]] },
-        { idea: "is short", logOdds: -0.3, share: -0.2, spans: [] },
+        { idea: "asks why", logOdds: 1.2, share: 0.8, spans: [[0, 1]], without: { code: "1a", probability: 0.3, question: "now" } },
+        { idea: "is short", logOdds: -0.3, share: -0.2, spans: [], without: null },
       ],
       minimalSet: ["asks why"],
       codeWithout: "1a",

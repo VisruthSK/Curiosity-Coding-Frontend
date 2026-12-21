@@ -270,18 +270,20 @@ export function IdeaList({
 }) {
   const largest = Math.max(...shapley.ideas.map(({ share }) => Math.abs(share)), 1e-9);
   const decisive = new Set(shapley.minimalSet);
+  const [opened, setOpened] = useState<number | null>(null);
+  const chosen = note.probabilities.find(([code]) => code === note.code)?.[1] ?? null;
   return (
     <span className="mt-4 grid gap-1.5 border-t border-stone-200 pt-3 dark:border-neutral-700">
       <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Ideas behind {note.code}</span>
       {shapley.ideas.map((idea, index) => (
         <span
-          className="grid grid-cols-[5rem_3rem_1fr] items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-white dark:hover:bg-neutral-900"
+          className="grid grid-cols-[5rem_3rem_1fr] items-start gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-white dark:hover:bg-neutral-900"
           data-idea={idea.idea}
           key={idea.idea}
           onMouseEnter={() => onActive(index)}
           onMouseLeave={() => onActive(null)}
         >
-          <span className="h-2.5 overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+          <span className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
             <span
               className="block h-full rounded-full"
               style={{ width: `${(100 * Math.abs(idea.share)) / largest}%`, backgroundColor: idea.share >= 0 ? TOWARD : AWAY }}
@@ -293,6 +295,33 @@ export function IdeaList({
             {decisive.has(idea.idea) && (
               <span className="ml-1.5 rounded bg-neutral-200 px-1 py-0.5 text-[10px] font-semibold uppercase text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200">
                 decisive
+              </span>
+            )}
+            {idea.without && (
+              <button
+                aria-expanded={opened === index}
+                className="block text-left text-xs text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
+                data-without={idea.without.code}
+                onClick={() => setOpened(opened === index ? null : index)}
+                type="button"
+              >
+                Without it:{" "}
+                {idea.without.code === note.code ? (
+                  <>
+                    still <span className="font-semibold">{note.code}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold text-neutral-800 dark:text-neutral-100">{idea.without.code}</span> {codeLabel(idea.without.code)}
+                  </>
+                )}
+                , {note.code} {chosen === null ? "" : `${Math.round(chosen * 100)}% → `}
+                {Math.round(idea.without.probability * 100)}% <span className="underline decoration-dotted">{opened === index ? "hide edit" : "see edit"}</span>
+              </button>
+            )}
+            {idea.without && opened === index && (
+              <span className="mt-1 block rounded border-l-2 border-stone-300 bg-white px-2 py-1 text-xs italic text-neutral-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-300">
+                {idea.without.question}
               </span>
             )}
           </span>
