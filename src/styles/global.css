@@ -164,3 +164,7 @@ label:focus-visible {
 :root.dark label:focus-visible {
   outline-color: rgba(37, 99, 235, 0.42);
 }
+
+:root.dark svg[class^="plot-"] {
+  --plot-background: var(--color-neutral-900);
+}

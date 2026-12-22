@@ -1,6 +1,8 @@
+import { useState } from "preact/hooks";
+import { Explanation, ModelDetails } from "./ModelDetails";
 import { Button, Icon, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { coderFields, isBlankOrNA, isTauriDesktop } from "./utils";
+import { coderFields, isBlankOrNA, isTauriDesktop, hasExplanation, modelCodings, modelNoteSummary, parseModelNote } from "./utils";
 
 const RUBRIC_URL =
   "https://www.dropbox.com/scl/fi/hk484lt52g8u4j87q8wcg/RubricApril2026.xlsx";
@@ -46,6 +48,8 @@ type QuestionPanelProps = {
   onToggleFlag: () => void;
   questionSectionRef: any;
   questionNumber: number;
+  onOpenQuestion?: (text: string) => void;
+  canOpenQuestion?: (text: string) => boolean;
 };
 
 export function QuestionPanel({
@@ -58,10 +62,17 @@ export function QuestionPanel({
   onToggleFlag,
   questionSectionRef,
   questionNumber,
+  onOpenQuestion,
+  canOpenQuestion,
 }: QuestionPanelProps) {
+  const models = modelCodings(currentRow);
+  const [shadeWords, setShadeWords] = useState(false);
+  const shading = models.find(({ note }) => hasExplanation(note))?.note;
   const keys = Object.keys(currentRow || {});
   const coderKeys = isCompareFile && currentRow
-    ? coderFields(currentRow).filter(key => !isBlankOrNA(currentRow[key]))
+    ? coderFields(currentRow)
+        .filter(key => !isBlankOrNA(currentRow[key]))
+        .sort((a, b) => Number(a === "Model") - Number(b === "Model") || a.localeCompare(b))
     : [];
 
   const coderRelatedKeysSet = new Set<string>();
@@ -157,7 +168,7 @@ export function QuestionPanel({
           <div
             className={
               field === "Question"
-                ? "rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:col-span-3 sm:p-5 xl:p-6"
+                ? "relative rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-neutral-800 dark:bg-neutral-800 sm:col-span-3 sm:p-5 xl:p-6"
                 : field.toLowerCase() === "student coding" ? "grid gap-1 sm:col-span-3" : "grid gap-1"
             }
             key={field}
@@ -165,7 +176,25 @@ export function QuestionPanel({
             <dt className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">
               {field === "TotalVotes" ? "Total Votes" : field}
             </dt>
+            {field === "Question" && shading && (
+              <button
+                aria-checked={shadeWords}
+                aria-label="Highlight the model's key phrases"
+                className={`absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md border transition ${
+                  shadeWords
+                    ? "border-blue-600 bg-blue-600 text-white dark:border-blue-400 dark:bg-blue-500"
+                    : "border-stone-300 bg-white text-neutral-500 hover:border-stone-400 hover:text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                }`}
+                onClick={() => setShadeWords(!shadeWords)}
+                role="switch"
+                title="Highlight the model's key phrases"
+                type="button"
+              >
+                <Icon name="lightbulb" size={16} />
+              </button>
+            )}
             <dd
+              data-question-text={field === "Question" || undefined}
               className={
                 field === "Question"
                   ? "mt-2 whitespace-pre-wrap text-base leading-7 text-neutral-950 dark:text-neutral-50 sm:text-lg xl:text-xl xl:leading-8"
@@ -173,6 +202,8 @@ export function QuestionPanel({
               }
             >
               {(() => {
+                if (field === "Question" && shadeWords && shading)
+                  return <Explanation canOpenQuestion={canOpenQuestion} note={shading} onOpenQuestion={onOpenQuestion} question={String(currentRow?.[field] ?? "")} />;
                 const fLower = field.toLowerCase();
                 if (fLower === "vote") {
                   let hasMajority = false;
@@ -242,7 +273,8 @@ export function QuestionPanel({
                   const code = (currentRow?.[key] || "").trim();
                   const notesKey = keys.find(k => k.toLowerCase() === (key.toLowerCase() + "notes"));
                   const notes = notesKey ? (currentRow?.[notesKey] || "").trim() : "";
-                  const showNotesVal = notes && notes.toLowerCase() !== "na" ? notes : "";
+                  const modelNote = parseModelNote(notes);
+                  const showNotesVal = modelNote ? modelNoteSummary(modelNote) : notes && notes.toLowerCase() !== "na" ? notes : "";
                   const flagKey = keys.find(k => k.toLowerCase() === (key.toLowerCase() + "flag"));
                   const flagged = flagKey ? String(currentRow?.[flagKey] || "").trim().toUpperCase() === "TRUE" : false;
                   const showFlagVal = flagged ? "Flagged" : "";
@@ -264,6 +296,7 @@ export function QuestionPanel({
                   );
                 })}
               </div>
+              {models.length > 0 && <ModelDetails codings={models} />}
             </details>
           </div>
         )}

@@ -20,7 +20,9 @@ import {
   clearSavedSession,
   formatName,
 } from "./CsvCoder/SessionStorage";
-import { isBlankOrNA, isTauriDesktop, parseLabelValue, LABEL_FIELD, NOTES_FIELD, FLAG_FIELD } from "./CsvCoder/utils";
+import { DEFAULT_SORT } from "./CsvCoder/utils";
+import type { RowSort } from "./CsvCoder/utils";
+import { hasModelCodings, isBlankOrNA, isTauriDesktop, parseLabelValue, LABEL_FIELD, NOTES_FIELD, FLAG_FIELD } from "./CsvCoder/utils";
 
 const APP_TITLE = "Curiosity Coding Interface";
 
@@ -48,6 +50,7 @@ export default function CsvCoder() {
   const [keybindSettingsClosing, setKeybindSettingsClosing] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isCsvDragActive, setIsCsvDragActive] = useState(false);
+  const [rowOrder, setRowOrder] = useState<RowSort>(DEFAULT_SORT);
   
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const questionSectionRef = useRef<HTMLElement | null>(null);
@@ -60,6 +63,7 @@ export default function CsvCoder() {
   // Wire up Csv import
   const { error: importError, setError: setImportError, loadCsvText } = useCsvImport(
     (fileName, fields, rows) => {
+      setRowOrder(DEFAULT_SORT);
       dispatch({ type: "load_csv", fileName, fields, rows });
     }
   );
@@ -157,7 +161,9 @@ export default function CsvCoder() {
   const rowNumber = sessionState.rows.length ? Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1 : 0;
   const isDesktop = hydrated && isTauriDesktop();
   const isAlignmentFile = /alignment/i.test(sessionState.fileName);
-  const isCompareFile = /compare|alignment/i.test(sessionState.fileName);
+  const hasModelCoder = sessionState.fields.includes("Model");
+  const fileHasModel = useMemo(() => hasModelCoder && hasModelCodings(sessionState.rows), [hasModelCoder, sessionState.rows]);
+  const isCompareFile = /compare|alignment/i.test(sessionState.fileName) || hasModelCoder;
 
   const confirmName = useCallback((event: Event) => {
     event.preventDefault();
@@ -581,6 +587,12 @@ export default function CsvCoder() {
               isAlignmentFile={isAlignmentFile}
               rows={sessionState.rows}
               onOpenRow={openRow}
+              sort={rowOrder}
+              onSort={(sort) => {
+                setRowOrder(sort);
+                dispatch({ type: "sort_rows", sort, isAlignment: isAlignmentFile });
+              }}
+              fileHasModel={fileHasModel}
             />
           ) : (
             <>
@@ -594,6 +606,11 @@ export default function CsvCoder() {
                 onToggleFlag={() => dispatch({ type: "toggle_flag" })}
                 questionSectionRef={questionSectionRef}
                 questionNumber={Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1}
+                canOpenQuestion={(text) => sessionState.rows.some((row) => (row.Question ?? "").trim() === text.trim())}
+                onOpenQuestion={(text) => {
+                  const index = sessionState.rows.findIndex((row) => (row.Question ?? "").trim() === text.trim());
+                  if (index >= 0) openRow(index);
+                }}
               />
               <CodingPanel
                 currentRow={currentRow}

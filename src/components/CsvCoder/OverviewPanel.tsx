@@ -1,30 +1,18 @@
 import { useState } from "preact/hooks";
 import { Icon, StatusPill, styles } from "./ui";
 import type { CsvRow } from "./types";
-import { alignmentStatus, coderFields, isBlankOrNA, LABEL_FIELD, NOTES_FIELD } from "./utils";
+import { alignmentStatus, coderAgreement, coderFields, isBlankOrNA, LABEL_FIELD, NATURAL_DIRECTION, NOTES_FIELD } from "./utils";
+import type { RowOrder, RowSort } from "./utils";
 
 type OverviewPanelProps = {
   isCompareFile: boolean;
   isAlignmentFile: boolean;
   rows: CsvRow[];
   onOpenRow: (index: number) => void;
+  sort: RowSort;
+  onSort: (sort: RowSort) => void;
+  fileHasModel: boolean;
 };
-
-function agreement(row: CsvRow) {
-  const coderKeys = coderFields(row);
-  const votes = parseInt(String(row.Votes).trim(), 10);
-  const total = parseInt(String(row.TotalVotes).trim(), 10);
-  if (!isNaN(votes) && !isNaN(total) && total > 0) {
-    return { votes, total };
-  }
-  const counts = new Map<string, number>();
-  for (const key of coderKeys) {
-    if (isBlankOrNA(row[key])) continue;
-    const code = row[key].trim();
-    counts.set(code, (counts.get(code) ?? 0) + 1);
-  }
-  return { votes: Math.max(0, ...counts.values()), total: coderKeys.length };
-}
 
 function hasFlag(row: CsvRow) {
   return Object.keys(row).some(key =>
@@ -35,7 +23,7 @@ function CompareStatus({ row, hasCoding }: { row: CsvRow; hasCoding: boolean }) 
   const coderKeys = coderFields(row);
   if (!coderKeys.length) return null;
 
-  const { votes, total } = agreement(row);
+  const { votes, total } = coderAgreement(row);
   const flaggedCount = coderKeys.filter(key => {
     const flagKey = Object.keys(row).find(k => k.toLowerCase() === `${key.toLowerCase()}flag`);
     return flagKey && String(row[flagKey] || "").trim().toUpperCase() === "TRUE";
@@ -60,7 +48,7 @@ function CompareStatus({ row, hasCoding }: { row: CsvRow; hasCoding: boolean }) 
   );
 }
 
-export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow }: OverviewPanelProps) {
+export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow, sort, onSort, fileHasModel }: OverviewPanelProps) {
   const [filter, setFilter] = useState<"all" | "uncoded" | "flagged" | "disagreement">("all");
   const filters = [["all", "All"], ["uncoded", "Uncoded"], ["flagged", "Flagged"], ["disagreement", "Disagreement"]] as const;
   const filteredRows = rows.map((row, index) => ({ row, index })).filter(({ row }) => {
@@ -69,7 +57,7 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
     if (filter === "disagreement") {
       if (isAlignmentFile) return alignmentStatus(row) === "Disagrees";
       if (!isCompareFile) return false;
-      const { votes, total } = agreement(row);
+      const { votes, total } = coderAgreement(row);
       return total > 0 && votes <= total / 2;
     }
     return true;
@@ -81,12 +69,40 @@ export function OverviewPanel({ isCompareFile, isAlignmentFile, rows, onOpenRow 
         Overview
       </div>
 
-      <div aria-label="Filter questions" className="mb-4 flex flex-wrap gap-2" role="group">
-        {filters.filter(([value]) => value !== "disagreement" || isCompareFile).map(([value, label]) => (
-          <button aria-pressed={filter === value} className={`${styles.smallSecondaryButton} ${filter === value ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/30 dark:text-blue-200" : ""}`} onClick={() => setFilter(value)} type="button" key={value}>
-            {label}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div aria-label="Filter questions" className="flex flex-wrap gap-2" role="group">
+          {filters.filter(([value]) => value !== "disagreement" || isCompareFile).map(([value, label]) => (
+            <button aria-pressed={filter === value} className={`${styles.smallSecondaryButton} ${filter === value ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/30 dark:text-blue-200" : ""}`} onClick={() => setFilter(value)} type="button" key={value}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {isCompareFile && (
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Sort by"
+              className="h-9 rounded-md border border-stone-300 bg-white px-2 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+              onChange={(event) => {
+                const order = event.currentTarget.value as RowOrder;
+                onSort({ order, descending: NATURAL_DIRECTION[order] });
+              }}
+              value={sort.order}
+            >
+              <option value="agreement">Agreement</option>
+              <option value="question">Question #</option>
+              {fileHasModel && <option value="entropy">Model uncertainty</option>}
+            </select>
+            <button
+              aria-label={sort.descending ? "Descending" : "Ascending"}
+              className={styles.smallSecondaryButton}
+              onClick={() => onSort({ ...sort, descending: !sort.descending })}
+              title={sort.descending ? "Descending" : "Ascending"}
+              type="button"
+            >
+              {sort.descending ? "↓" : "↑"}
+            </button>
+          </div>
+        )}
       </div>
 
       {filteredRows.length === 0 && <p className="text-sm text-neutral-500 dark:text-neutral-400">No questions match this filter.</p>}
