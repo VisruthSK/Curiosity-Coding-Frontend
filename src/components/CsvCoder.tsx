@@ -161,8 +161,9 @@ export default function CsvCoder() {
   const rowNumber = sessionState.rows.length ? Number(currentRow?.__QuestionNumber) || sessionState.currentIndex + 1 : 0;
   const isDesktop = hydrated && isTauriDesktop();
   const isAlignmentFile = /alignment/i.test(sessionState.fileName);
-  const isCompareFile = /compare|alignment/i.test(sessionState.fileName);
-  const fileHasModel = useMemo(() => isCompareFile && hasModelCodings(sessionState.rows), [isCompareFile, sessionState.rows]);
+  const hasModelCoder = sessionState.fields.includes("Model");
+  const fileHasModel = useMemo(() => hasModelCoder && hasModelCodings(sessionState.rows), [hasModelCoder, sessionState.rows]);
+  const isCompareFile = /compare|alignment/i.test(sessionState.fileName) || hasModelCoder;
 
   const confirmName = useCallback((event: Event) => {
     event.preventDefault();

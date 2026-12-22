@@ -454,17 +454,6 @@ export function Explanation({
               title={`Likely learned ${note.code} from`}
             />
           </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 sm:col-span-2">
-            <span className="flex items-center gap-1">
-              <span className="rounded bg-blue-100 px-1.5 font-mono font-semibold text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">2a</span>
-              human code
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="rounded border border-dashed border-neutral-400 px-1.5 font-mono font-semibold text-neutral-600 dark:border-neutral-500 dark:text-neutral-300">2a</span>
-              model's code (not yet human coded)
-            </span>
-            <span>Hover a question for how close the model reads it.</span>
-          </span>
         </span>
       )}
     </>

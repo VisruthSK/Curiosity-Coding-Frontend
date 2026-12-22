@@ -245,3 +245,17 @@ test("highlighting key phrases keeps every character of the question where it wa
   const shifts = plain.flatMap(([left, top]: number[], index: number) => [Math.abs(left - shaded[index][0]), Math.abs(top - shaded[index][1])]);
   expect(Math.max(...shifts)).toBeLessThan(0.5);
 });
+
+test("a file with a Model coder shows the model's notes as an explanation whatever it is called", async ({ page }) => {
+  const directory = mkdtempSync(join(tmpdir(), "curiosity-coding-"));
+  const path = join(directory, "example.csv");
+  writeFileSync(
+    path,
+    [header, `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,note,NA,2g,${csvCell(shapleyNote())},NA,NA,NA,NA`].join("\n"),
+    "utf8",
+  );
+  await open(page, path);
+  await expect(page.getByText('"schema"')).toHaveCount(0);
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.getByText("The model chose 2g mainly because the question asks about the sample variance.")).toBeVisible();
+});
