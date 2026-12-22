@@ -98,6 +98,7 @@ function shapleyNote() {
       minimal_set: ["asks about the sample variance"],
       code_without: "2c",
       boundary: [{ code: "2c", probability: 0.54, question: "Why do we use the word variance instead?" }],
+      wording: 0.4,
       alternatives: [
         {
           code: "2c",
@@ -126,6 +127,7 @@ test("the explanation states the model's reason and shades the words of each ide
   await expect(page.locator("[data-without]")).toContainText("Without it: 2c");
   await expect(page.locator("[data-without]")).toContainText("2g 62% → 21%, 2c 20% → 55%");
   await expect(page.locator("[data-weak]")).toHaveCount(0);
+  await expect(page.locator("[data-wording]")).toContainText("40% of the effect");
   await expect(page.getByText("Why do we use this instead?")).toHaveCount(0);
   await page.locator("[data-without]").click();
   await expect(page.getByText("Why do we use this instead?")).toBeVisible();

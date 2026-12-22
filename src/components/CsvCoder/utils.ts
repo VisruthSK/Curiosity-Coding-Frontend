@@ -100,6 +100,7 @@ export type Alternative = { code: string; probability: number; reason: string; i
 export type ShapleyNote = {
   alternatives: Alternative[];
   boundary: BoundaryEdit[];
+  wording: number;
   rival: string | null;
   lead: number;
   ideas: IdeaShare[];
@@ -152,6 +153,7 @@ function shapleyNote(value: any): ShapleyNote | null {
   return {
     alternatives: alternatives(value.alternatives),
     boundary: boundaryEdits(value.boundary),
+    wording: Number.isFinite(value.wording) ? value.wording : 0,
     rival: typeof value.rival === "string" ? value.rival : null,
     lead: Number.isFinite(value.lead_log_odds) ? value.lead_log_odds : 0,
     ideas,

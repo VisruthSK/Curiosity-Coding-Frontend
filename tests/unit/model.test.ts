@@ -51,6 +51,7 @@ describe("model notes", () => {
     expect(parsed?.shapley).toEqual({
       alternatives: [],
       boundary: [],
+      wording: 0,
       rival: "1a",
       lead: 1.67,
       ideas: [

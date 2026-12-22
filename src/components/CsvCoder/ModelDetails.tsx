@@ -353,6 +353,11 @@ export function IdeaList({
           </span>
         </span>
       ))}
+      {shapley.wording >= 0.25 && (
+        <span className="px-1.5 text-xs text-neutral-500 dark:text-neutral-400" data-wording>
+          How the question is worded carries {Math.round(shapley.wording * 100)}% of the effect; those ideas are not listed.
+        </span>
+      )}
       {shapley.ideas.reduce((total, idea) => total + Math.abs(idea.logOdds), 0) < WEAK_TOTAL && (
         <span className="px-1.5 text-xs text-neutral-500 dark:text-neutral-400" data-weak>
           None of these ideas moves the decision much; the shares divide a small effect.
