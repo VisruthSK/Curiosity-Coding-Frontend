@@ -138,7 +138,7 @@ function SimilarList({
   items,
   onOpen,
   canOpen,
-  measure = (value) => `Cosine similarity ${value.toFixed(3)}`,
+  measure = (value) => `similarity ${value.toFixed(2)}`,
 }: {
   title: string;
   items: SimilarQuestion[];
@@ -151,7 +151,8 @@ function SimilarList({
     <span className="grid content-start gap-1.5">
       <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">{title}</span>
       {items.map(({ text, code, detail, similarity }) => {
-        const closeness = similarity === null ? undefined : measure(similarity);
+        const source = detail === "model" ? "Model's code" : detail === "human" ? "Human code" : `Human code, ${detail}`;
+        const tip = similarity === null ? source : `${source} · ${measure(similarity)}`;
         const body = (
           <>
             <span
@@ -160,26 +161,36 @@ function SimilarList({
                   ? "border border-dashed border-neutral-400 text-neutral-600 dark:border-neutral-500 dark:text-neutral-300"
                   : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200"
               }`}
-              title={detail === "model" ? "Model's code" : detail === "human" ? "Human code" : `Human code, ${detail}`}
             >
               {code || "NA"}
             </span>
             <span className="line-clamp-2 text-sm leading-5 text-neutral-700 dark:text-neutral-300">{text}</span>
+            <span
+              className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-xs rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900 ${TOOLTIP_PLACE}`}
+              role="tooltip"
+            >
+              {tip}
+            </span>
           </>
         );
         return onOpen && (canOpen?.(text) ?? true) ? (
           <button
-            className="flex items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-white dark:hover:bg-neutral-900"
+            className="group relative flex items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-white dark:hover:bg-neutral-900"
             data-similarity={similarity ?? undefined}
             key={text}
             onClick={() => onOpen(text)}
-            title={closeness ? `${closeness}. Open this question` : "Open this question"}
+            onMouseEnter={placeTooltip}
             type="button"
           >
             {body}
           </button>
         ) : (
-          <span className="flex items-start gap-2 px-1.5 py-1" data-similarity={similarity ?? undefined} key={text} title={closeness}>
+          <span
+            className="group relative flex items-start gap-2 px-1.5 py-1"
+            data-similarity={similarity ?? undefined}
+            key={text}
+            onMouseEnter={placeTooltip}
+          >
             {body}
           </span>
         );
@@ -376,12 +387,21 @@ function BoundaryList({ edits, question }: { edits: BoundaryEdit[]; question: st
     <span className="mt-4 grid gap-1.5 border-t border-stone-200 pt-3 dark:border-neutral-700">
       <span className="text-xs font-semibold uppercase text-neutral-500 dark:text-neutral-500">Would be coded differently if</span>
       {edits.map((edit) => (
-        <span className="grid grid-cols-[4.5rem_1fr] gap-2 px-1.5 py-1 text-sm" data-boundary={edit.code} key={edit.code}>
+        <span
+          className="group relative grid grid-cols-[4.5rem_1fr] gap-2 px-1.5 py-1 text-sm"
+          data-boundary={edit.code}
+          key={edit.code}
+          onMouseEnter={placeTooltip}
+        >
           <span className="font-mono text-xs text-neutral-600 dark:text-neutral-400">
             <span className="font-semibold text-neutral-800 dark:text-neutral-100">{edit.code}</span> {Math.round(edit.probability * 100)}%
           </span>
-          <span className="leading-5 text-neutral-700 dark:text-neutral-300" title={codeLabel(edit.code)}>
-            {changedWords(question, edit.question)}
+          <span className="leading-5 text-neutral-700 dark:text-neutral-300">{changedWords(question, edit.question)}</span>
+          <span
+            className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-xs rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block dark:bg-neutral-100 dark:text-neutral-900 ${TOOLTIP_PLACE}`}
+            role="tooltip"
+          >
+            {edit.code} {codeLabel(edit.code)}
           </span>
         </span>
       ))}
@@ -462,7 +482,7 @@ export function Explanation({
           <span className="sm:col-span-2">
             <SimilarList
               items={note.taught}
-              measure={(share) => `${Math.round(share * 100)}% of the push towards ${note.code} over its runner-up, from a linear stand-in that matches the model on about 9 in 10 questions`}
+              measure={(share) => `${Math.round(share * 100)}% of the training pull toward ${note.code}`}
               title={`Likely learned ${note.code} from`}
             />
           </span>
