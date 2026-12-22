@@ -262,3 +262,12 @@ test("a file with a Model coder shows the model's notes as an explanation whatev
   await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
   await expect(page.getByText("The model chose 2g mainly because the question asks about the sample variance.")).toBeVisible();
 });
+
+test("the explanation opens in the words view when the words move the decision more than any idea", async ({ page }) => {
+  const note = JSON.parse(shapleyNote());
+  note.shapley.view = "words";
+  await open(page, fixture([header, `C,1,Day 1,2025-04-07,Why do we use the sample variance instead?,NA,NA,NA,NA,2b,note,NA,2g,${csvCell(JSON.stringify(note))},NA,NA,NA,NA`]));
+  await page.getByRole("switch", { name: "Highlight the model's key phrases" }).click();
+  await expect(page.getByRole("button", { name: "Words" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("span[data-contribution]")).toHaveCount(2);
+});

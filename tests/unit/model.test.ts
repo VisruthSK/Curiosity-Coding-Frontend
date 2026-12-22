@@ -52,6 +52,7 @@ describe("model notes", () => {
       alternatives: [],
       boundary: [],
       wording: 0,
+      view: "ideas",
       rival: "1a",
       lead: 1.67,
       ideas: [

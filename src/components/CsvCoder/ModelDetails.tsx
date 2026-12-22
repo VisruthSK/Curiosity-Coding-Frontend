@@ -425,7 +425,8 @@ export function Explanation({
   onOpenQuestion?: (text: string) => void;
   canOpenQuestion?: (text: string) => boolean;
 }) {
-  const [view, setView] = useState<"ideas" | "words">("ideas");
+  const [view, setView] = useState<"ideas" | "words">(note.shapley?.view ?? "ideas");
+  useEffect(() => setView(note.shapley?.view ?? "ideas"), [note]);
   const [active, setActive] = useState<number | null>(null);
   const [focus, setFocus] = useState(0);
   const options = note.shapley ? [{ code: note.code, ideas: note.shapley.ideas }, ...note.shapley.alternatives] : [];

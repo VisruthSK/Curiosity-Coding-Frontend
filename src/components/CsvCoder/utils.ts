@@ -101,6 +101,7 @@ export type ShapleyNote = {
   alternatives: Alternative[];
   boundary: BoundaryEdit[];
   wording: number;
+  view: "ideas" | "words";
   rival: string | null;
   lead: number;
   ideas: IdeaShare[];
@@ -154,6 +155,7 @@ function shapleyNote(value: any): ShapleyNote | null {
     alternatives: alternatives(value.alternatives),
     boundary: boundaryEdits(value.boundary),
     wording: Number.isFinite(value.wording) ? value.wording : 0,
+    view: value.view === "words" ? "words" : "ideas",
     rival: typeof value.rival === "string" ? value.rival : null,
     lead: Number.isFinite(value.lead_log_odds) ? value.lead_log_odds : 0,
     ideas,
