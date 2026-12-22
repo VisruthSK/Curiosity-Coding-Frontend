@@ -54,7 +54,7 @@ describe("model notes", () => {
       rival: "1a",
       lead: 1.67,
       ideas: [
-        { idea: "asks why", concept: null, logOdds: 1.2, share: 0.8, spans: [[0, 1]], without: { code: "1a", probability: 0.3, question: "now" } },
+        { idea: "asks why", concept: null, logOdds: 1.2, share: 0.8, spans: [[0, 1]], without: { code: "1a", probability: 0.3, question: "now", rival: null, rivalBefore: null, rivalProbability: null } },
         { idea: "is short", concept: null, logOdds: -0.3, share: -0.2, spans: [], without: null },
       ],
       minimalSet: ["asks why"],

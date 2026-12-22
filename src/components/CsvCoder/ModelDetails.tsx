@@ -62,6 +62,7 @@ function wordBounds(text: string): [number, number][] {
 }
 
 const TOOLTIP_ROOM = 180;
+const WEAK_TOTAL = 0.5;
 
 function placeTooltip(event: { currentTarget: HTMLElement }) {
   const word = event.currentTarget.getBoundingClientRect();
@@ -324,7 +325,13 @@ export function IdeaList({
                   </>
                 )}
                 , {note.code} {chosen === null ? "" : `${Math.round(chosen * 100)}% → `}
-                {Math.round(idea.without.probability * 100)}% <span className="underline decoration-dotted">{opened === index ? "hide edit" : "see edit"}</span>
+                {Math.round(idea.without.probability * 100)}%
+                {idea.without.rival && idea.without.rivalBefore !== null && idea.without.rivalProbability !== null && (
+                  <>
+                    , {idea.without.rival} {Math.round(idea.without.rivalBefore * 100)}% → {Math.round(idea.without.rivalProbability * 100)}%
+                  </>
+                )}{" "}
+                <span className="underline decoration-dotted">{opened === index ? "hide edit" : "see edit"}</span>
               </button>
             )}
             {idea.without && opened === index && (
@@ -335,6 +342,11 @@ export function IdeaList({
           </span>
         </span>
       ))}
+      {shapley.ideas.reduce((total, idea) => total + Math.abs(idea.logOdds), 0) < WEAK_TOTAL && (
+        <span className="px-1.5 text-xs text-neutral-500 dark:text-neutral-400" data-weak>
+          None of these ideas moves the decision much; the shares divide a small effect.
+        </span>
+      )}
       {shapley.minimalSet.length > 0 && shapley.codeWithout && (
         <span className="px-1.5 text-xs text-neutral-500 dark:text-neutral-400">
           Without the decisive {shapley.minimalSet.length === 1 ? "idea" : "ideas"}, the model would code it{" "}

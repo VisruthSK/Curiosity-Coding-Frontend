@@ -62,7 +62,14 @@ export type ModelNote = {
   shapley: ShapleyNote | null;
 };
 
-export type IdeaWithout = { code: string; probability: number; question: string };
+export type IdeaWithout = {
+  code: string;
+  probability: number;
+  question: string;
+  rival: string | null;
+  rivalBefore: number | null;
+  rivalProbability: number | null;
+};
 
 export type IdeaShare = {
   idea: string;
@@ -77,7 +84,15 @@ export type BoundaryEdit = { code: string; probability: number; question: string
 
 function ideaWithout(value: any): IdeaWithout | null {
   if (!value || typeof value.code !== "string" || !Number.isFinite(value.probability) || typeof value.question !== "string") return null;
-  return { code: value.code, probability: value.probability, question: value.question };
+  const known = (field: unknown) => (Number.isFinite(field) ? (field as number) : null);
+  return {
+    code: value.code,
+    probability: value.probability,
+    question: value.question,
+    rival: typeof value.rival === "string" ? value.rival : null,
+    rivalBefore: known(value.rival_before),
+    rivalProbability: known(value.rival_probability),
+  };
 }
 
 export type Alternative = { code: string; probability: number; reason: string; ideas: IdeaShare[] };
